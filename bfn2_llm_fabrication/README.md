@@ -44,7 +44,7 @@ Notebooks 10 and 11 are still on Kaggle and will be added here.
 
 1. Click a Colab badge, then choose **Runtime → Change runtime type → T4 GPU**.
 2. Give the notebook the data, in one of two ways:
-   - **Kaggle key (recommended):** in Colab, open **Secrets** (the key icon) and add `KAGGLE_USERNAME` and `KAGGLE_KEY` (from Kaggle → Settings → Create New Token). The notebook downloads the cleaned data from our private Kaggle notebook outputs.
+   - **Kaggle key (recommended):** in Colab, open **Secrets** (the key icon) and add `KAGGLE_API_TOKEN` (Kaggle → Settings → API → Generate New Token), or the older pair `KAGGLE_USERNAME` + `KAGGLE_KEY`. The notebook downloads the cleaned data from our private Kaggle notebook outputs.
    - **Google Drive:** put `train.csv`, `val.csv`, `test.csv`, `ai_test.csv` (and `ai_edited_fakes.csv`) in `MyDrive/BFN2_data/`.
 3. Run all. Results are copied to `MyDrive/BFN2_results/`.
 
