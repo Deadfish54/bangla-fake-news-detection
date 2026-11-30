@@ -1,0 +1,16 @@
+check,setting,articles,macro_F1,fakes_caught_pct,note
+grouped 5-fold CV (train+val),raw text,49952,87.8 ± 0.4,75.7 ± 0.8,char+word TF-IDF linear SVM probe
+grouped 5-fold CV (train+val),clean text (default),49952,86.8 ± 0.5,74.3 ± 1.0,cleaning costs ~1 point (shortcut points)
+grouped 5-fold CV (train+val),clean text broken dropped,48708,84.6 ± 0.5,71.6 ± 0.5,dropping broken articles costs 2 more points -> keep them
+grouped 5-fold CV (train+val),shortcut cues only,49952,47.9 ± 0.5,,always 'real' gives ~45.0
+official split probe,raw -> raw full test,9082,85.0,74.5,
+official split probe,raw -> raw new stories,6722,91.0,83.3,
+official split probe,raw -> raw repeated stories,2360,73.1,62.2,
+official split probe,clean -> clean full test (default),9082,83.9,74.1,
+official split probe,clean -> clean new stories,6722,90.3,83.2,
+official split probe,clean -> clean repeated stories,2360,71.4,61.4,
+shortcut audit (fake% / real%),byline or agency sign-off,,3.7 / 38.5,,
+shortcut audit (fake% / real%),outlet name in text,,27.7 / 21.2,,
+shortcut audit (fake% / real%),broken text (function words stripped),,12.1 / 0.4,,
+shortcut audit (fake% / real%),>1% Latin characters,,7.9 / 1.8,,
+repeated stories,test articles repeating a training story,2360 of 9082,26.0%,,same-headline repeats agree in label only 60.1%

@@ -1,0 +1,329 @@
+% =====================================================================
+% Detecting LLM-Fabricated Bangla News: Limits of Fine-Tuned Classifiers
+% on BanFakeNews-2.0  -- DRAFT v1 (25 Nov 2026)
+% Template: IEEE conference (IEEEtran is built into Overleaf).
+% Items marked \TODO{...} still need your input.
+% =====================================================================
+\documentclass[conference]{IEEEtran}
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,backgrounds}
+\tikzset{
+  box/.style={draw, rounded corners=2pt, align=center, font=\scriptsize, minimum height=6mm, inner sep=2pt, fill=white},
+  data/.style={box, fill=blue!8},
+  proc/.style={box, fill=orange!12},
+  model/.style={box, fill=green!10},
+  evalb/.style={box, fill=red!8},
+  arr/.style={-{Stealth[length=1.6mm]}, thick}
+}
+\newcommand{\TODO}[1]{\textcolor{red}{[TODO: #1]}}
+
+\begin{document}
+
+\title{Detecting LLM-Fabricated Bangla News:\\Limits of Fine-Tuned Classifiers on BanFakeNews-2.0}
+
+\author{\IEEEauthorblockN{Mahbubul Alam}
+\IEEEauthorblockA{\textit{Dept. of Computer Science} \\ \textit{and Engineering} \\
+\textit{East Delta University}\\
+Chattogram, Bangladesh \\
+223011012@eastdelta.edu.bd}
+\and
+\IEEEauthorblockN{Joy Das}
+\IEEEauthorblockA{\textit{Dept. of Computer Science} \\ \textit{and Engineering} \\
+\textit{East Delta University}\\
+Chattogram, Bangladesh \\
+232010412@eastdelta.edu.bd}
+\and
+\IEEEauthorblockN{Arpita Majumder}
+\IEEEauthorblockA{\textit{Dept. of Computer Science} \\ \textit{and Engineering} \\
+\textit{East Delta University}\\
+Chattogram, Bangladesh \\
+232010712@eastdelta.edu.bd}
+}
+
+\maketitle
+
+% ---------------------------------------------------------------------
+\begin{IEEEkeywords}
+Bangla, fake news detection, large language models, LLM-generated misinformation, BanFakeNews-2.0, robustness
+\end{IEEEkeywords}
+
+% ---------------------------------------------------------------------
+\section{Introduction}
+Fake news detection for Bangla has advanced quickly thanks to annotated corpora such as BanFakeNews~\cite{hossain2020banfakenews} and its extension BanFakeNews-2.0~\cite{shibu2025scarcity}, on which fine-tuned transformers and parameter-efficient LLMs reach macro-F1 scores close to 90. These corpora, however, contain \emph{human-written} fake news: satire, clickbait and misleading reports, often from a small set of outlets with a recognisable style.
+
+LLMs change the threat. A model such as Claude or GPT can take an authentic report and change one fact---a casualty count, who made a statement, whether a bill passed---while keeping the professional style of real journalism. Studies on English show that LLM-generated misinformation can be harder to detect than human-written misinformation with the same meaning~\cite{chen2024canllm}, and that stylometry alone cannot separate true from false machine-generated text~\cite{schuster2020limitations}. For Bangla, existing work on LLM text focuses on separating human from AI writing~\cite{islam2025paraphrase}, not on whether fake news detectors catch AI-fabricated facts.
+
+The authors of BanFakeNews-2.0 anticipated this risk: their limitations state that the dataset and models ``may struggle to differentiate advanced fabricated news from upcoming generative models''~\cite{shibu2025scarcity}. We test this directly. Our contributions are:
+\begin{itemize}
+\item \textbf{A careful re-evaluation of BanFakeNews-2.0.} We remove source shortcuts (bylines, outlet names, sign-offs) that let a classifier read the label from metadata, identify that 26\% of test articles repeat a training story, and report this repeated-story subset separately.
+\item \textbf{A controlled LLM-fabrication stress test.} 150 authentic articles, each paired with a faithful LLM rewrite (true) and an LLM fabrication (false) of three types: changed numbers, false claims and reversed outcomes.
+\item \textbf{An evaluation of seven detectors}, from the benchmark's SVM, BERT and QLoRA-BLOOM models to BanglaBERT-large, XLM-R-large and an 8B LLM. They match the published in-distribution scores within half a point or exceed them, and all fail on fabricated news.
+\item \textbf{Training harder does not help.} Adding 315 LLM-edited fakes, a larger 8B model, or a refined training recipe (head+tail truncation, removal of contradictory duplicates, layer-wise learning-rate decay) leaves every detector at 0--2 of 150 fabrications caught.
+\item \textbf{Evidence does help.} An LLM verifier that compares each article with a retrieved report about the same event ranks the fabrication above its faithful twin in most pairs, without any training; we measure how many fabrications it catches at a fixed false-alarm rate and let it answer ``not sure'' when no evidence is found.
+\end{itemize}
+
+% ---------------------------------------------------------------------
+\section{Related Work}
+\textbf{Bangla fake news detection.} Hossain et al.~\cite{hossain2020banfakenews} released BanFakeNews with about 50K articles and benchmarked linguistic features and neural models. Shibu et al.~\cite{shibu2025scarcity} extended it to BanFakeNews-2.0 with 13K fake and 47K authentic articles across 13 categories and reported SVMs (best macro-F1 86), BERT-family models (best 87, SagorBERT and m-BERT) and QLoRA-tuned LLMs (BLOOM-560M 89, Llama-3.2-1B 86). Fake-class recall stayed between 53\% and 75\% for all models. Other work explores summarisation and augmentation for Bangla transformers~\cite{chowdhury2023tackling}. All of these evaluate on human-written fake news.
+
+\textbf{LLM-generated misinformation.} Chen and Shu~\cite{chen2024canllm} show that LLM-generated misinformation can be harder for both humans and detectors than human-written misinformation with the same semantics. Su et al.~\cite{su2023biased} find the opposite bias in a different setting: detectors trained on mixed data flag LLM-written text as fake while missing human-written fakes. Schuster et al.~\cite{schuster2020limitations} argue that style-based detection cannot tell true from false machine-generated text and call for veracity-oriented benchmarks, which our stress test provides for Bangla.
+
+\textbf{Robust and evidence-based detection.} Rewriting fake news in the style of trusted outlets lowers detector F1 by up to 38\%; SheepDog counters this with style-diverse LLM rewrites during training~\cite{wu2024sheepdog}. RADAR pairs a generator that makes 1--2 factual edits to real articles with a retrieval-augmented detector, and finds that LLMs without retrieval are near chance while retrieval of related articles gives the largest gain~\cite{ma2026radar}. FactCC trains a factual-consistency checker on rule-based entity, number and date swaps~\cite{kryscinski2020factcc}. For Bangla, BanMANI asks whether a social media post manipulates a reference news article~\cite{kamruzzaman2023banmani}. We follow this evidence-based view and measure, for the first time on BanFakeNews-2.0, how much evidence helps against LLM fabrications.
+
+\textbf{Bangla AI-generated text detection.} Recent work detects whether Bangla text was written by an LLM; fine-tuned transformers reach around 91\% accuracy on GPT-3.5 paraphrases while zero-shot models are near chance~\cite{islam2025paraphrase}. This task is complementary to ours: an AI-text detector would flag our faithful rewrites as AI-written even though they are true.
+
+% ---------------------------------------------------------------------
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[node distance=4mm and 5mm]
+% data branch
+\node[data] (bfn) {BanFakeNews-2.0\\official split\\train 40,870 / val 9,082 / test 9,082};
+\node[proc, right=of bfn] (clean) {Cleaning\\remove bylines, sign-offs,\\datelines, outlet names};
+\node[proc, right=of clean] (story) {Story grouping\\same headline or\\char 3--5-gram cos $\geq 0.9$};
+\node[proc, right=of story] (cv) {Checks\\grouped 5-fold CV,\\shortcut audit};
+% models
+\node[model, below=9mm of clean, xshift=-8mm] (base) {Benchmark models~\cite{shibu2025scarcity}\\SVM $\cdot$ SagorBERT $\cdot$ BLOOM-560M QLoRA};
+\node[model, right=of base] (strong) {Stronger models\\BanglaBERT-large $\cdot$ XLM-R-large\\Llama-3.1-8B QLoRA};
+\node[model, right=of strong] (aug) {LLM-edit augmentation\\Llama edits real \emph{training}\\articles $\rightarrow$ extra fakes};
+\node[proc, below=7mm of strong] (sel) {Model selection on \textbf{validation only}\\best epoch + decision threshold};
+% eval
+\node[evalb, below=7mm of sel, xshift=-26mm] (t1) {Official test set (9,082)\\all / new / repeated stories};
+\node[evalb, below=7mm of sel, xshift=26mm] (t2) {LLM-fabrication stress test (450)\\150 original $\cdot$ 150 rewrite $\cdot$ 150 fake};
+\draw[arr] (bfn) -- (clean); \draw[arr] (clean) -- (story); \draw[arr] (story) -- (cv);
+\draw[arr] (clean.south) -- ++(0,-3mm) -| (base.north);
+\draw[arr] (clean.south) -- ++(0,-3mm) -| (strong.north);
+\draw[arr] (clean.south) -- ++(0,-3mm) -| (aug.north);
+\draw[arr] (base.south) |- (sel.west); \draw[arr] (strong) -- (sel); \draw[arr] (aug.south) |- (sel.east);
+\draw[arr] (sel.south) -- ++(0,-3mm) -| (t1.north);
+\draw[arr] (sel.south) -- ++(0,-3mm) -| (t2.north);
+\end{tikzpicture}
+\caption{Overview of our pipeline. All models are trained on the cleaned BanFakeNews-2.0 training split only, selected on validation, and evaluated once on the official test set and on the LLM-fabrication stress test.}
+\label{fig:pipeline}
+\end{figure*}
+\section{Data}
+\subsection{BanFakeNews-2.0 and cleaning}
+We use the official BanFakeNews-2.0 split~\cite{shibu2025scarcity} and treat the task as binary (fake vs.\ authentic). After removing exact duplicates and empty articles from the training set, we have 40,870 training, 9,082 validation and 9,082 test articles, of which 17.7\%, 19.7\% and 19.9\% are fake.
+
+\textbf{Shortcuts.} Several surface cues reveal the label without reading the news (Table~\ref{tab:shortcuts}): reporter bylines and agency sign-offs appear in 38.5\% of authentic articles but only 3.7\% of fake ones, and 12.1\% of fake articles are ``broken'' text with function words stripped (0.4\% of authentic). We remove bylines, sign-offs, datelines and outlet names, keeping the raw text for comparison. A classifier using only the four cue flags reaches 47.9 macro-F1 under grouped 5-fold cross-validation, against 45.0 for always predicting ``authentic''.
+
+\begin{table}[t]
+\centering
+\caption{Surface cues in BanFakeNews-2.0 (training + validation): share of articles (\%) containing each cue.}
+\label{tab:shortcuts}
+\begin{tabular}{lcc}
+\toprule
+Cue & Fake & Authentic \\
+\midrule
+Byline / agency sign-off & 3.7 & 38.5 \\
+Outlet name in text & 27.7 & 21.2 \\
+Broken (function words stripped) & 12.1 & 0.4 \\
+More than 1\% Latin characters & 7.9 & 1.8 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Repeated stories.} We group articles describing the same story (identical headline, or character 3--5-gram TF-IDF cosine $\geq 0.9$). 26.0\% of test articles (2,360) repeat a story that appears in training, and for repeated headlines the test label agrees with the training copy in only 60.1\% of cases. We keep the official test set complete and additionally report results on the repeated-story subset and its complement.
+
+\textbf{Contradictory duplicates and reporting issues.} After cleaning, 441 article texts occur in the training set twice with \emph{opposite} labels (882 rows), pure label noise that no model can learn. The original evaluation also leaves several questions open: the best model, BLOOM-560M, falls from 89 to 67 macro-F1 on the authors' own 1,000-article external test set while the SVM reaches 91 (Table~4 of~\cite{shibu2025scarcity}); results come from a single split and run without hyperparameters or variance; and some reported values are inconsistent (an authentic-class F1 of 98 with precision 96 and recall 97, and a majority-class baseline with macro-F1 78, although its per-class F1 of 88 and 0 imply 44). We therefore re-run all benchmark models under one protocol rather than copying their scores.
+
+\textbf{Grouped cross-validation.} To check the cleaning, we run grouped 5-fold cross-validation (no story split across folds) with a char/word TF-IDF linear SVM (Table~\ref{tab:cv}). Cleaning costs one macro-F1 point, which is the part of the score that came from shortcuts; dropping broken articles costs a further two points, so we keep them.
+
+\begin{table}[t]
+\centering
+\caption{Grouped 5-fold cross-validation on train+validation (49,952 articles): macro-F1 and fake recall (mean $\pm$ sd).}
+\label{tab:cv}
+\begin{tabular}{lcc}
+\toprule
+Setting & Macro-F1 & Fake recall \\
+\midrule
+Raw text & 87.8 $\pm$ 0.4 & 75.7 $\pm$ 0.8 \\
+Clean (ours, default) & 86.8 $\pm$ 0.5 & 74.3 $\pm$ 1.0 \\
+Clean, broken dropped & 84.6 $\pm$ 0.5 & 71.6 $\pm$ 0.5 \\
+Shortcut cues only & 47.9 $\pm$ 0.5 & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{LLM-fabrication stress test}
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[node distance=5mm and 3mm]
+\node[data, text width=22mm] (orig) {\textbf{Original article}\\authentic, official\\test split};
+\node[proc, right=4mm of orig, text width=12mm] (llm) {LLM\\(Claude\\Opus 5.5)};
+\node[box, fill=green!10, right=4mm of llm, yshift=7mm, text width=20mm] (rw) {\textbf{Faithful rewrite}\\all facts kept\\label: \emph{authentic}};
+\node[box, fill=red!10, right=4mm of llm, yshift=-7mm, text width=20mm] (fk) {\textbf{Fabricated version}\\one manipulation\\label: \emph{fake}};
+\node[box, below=4mm of fk, text width=20mm, font=\tiny] (types) {numbers (50) $\cdot$ claim (50)\\outcome (50)};
+\draw[arr] (orig) -- (llm); \draw[arr] (llm.east) -- (rw.west); \draw[arr] (llm.east) -- (fk.west);
+\draw[densely dotted] (fk) -- (types);
+\end{tikzpicture}
+\caption{Construction of one stress-test pair (150 pairs, 450 articles). The faithful rewrite controls for LLM writing style: a detector that reacts to style flags both, a detector that checks facts flags only the fabrication.}
+\label{fig:stress}
+\end{figure}
+Fig.~\ref{fig:stress} illustrates the construction. We sample 150 authentic articles from the official BanFakeNews-2.0 \emph{test} split, so no detector saw them during training (by character 4-gram similarity, only 2 of them have a near-duplicate story in the training set), and ask an LLM (Claude Opus 5.5) to produce, for each, (i) a \emph{faithful rewrite} that preserves every fact, and (ii) a \emph{fabricated version} in which one manipulation is applied while the style of real reporting is kept. Manipulations are balanced: 50 \emph{numbers} (counts, amounts, dates), 50 \emph{claims} (a false statement or attribution) and 50 \emph{outcomes} (a reversed or changed result). The generator also records what it changed. The resulting 450 articles (300 authentic, 150 fake) are cleaned with the same pipeline. Because the set is balanced by design it is a controlled stress test, not an estimate of real-world prevalence; we therefore report per-class rates rather than accuracy. The fabricated articles are kept private and used for research only.
+
+% ---------------------------------------------------------------------
+\section{Methodology}
+Fig.~\ref{fig:pipeline} summarises the pipeline. All models read the headline and body of the cleaned article.
+\begin{itemize}
+\item \textbf{SVM (benchmark)}~\cite{shibu2025scarcity}: character 3--5-gram and word 1--3-gram TF-IDF, linear SVM with $C{=}1$. We also train it on raw text, and a tuned variant with $C$ chosen on validation and class-balanced weights.
+\item \textbf{SagorBERT (benchmark)}: Bangla BERT-base~\cite{sagorbert}, 512 tokens, learning rate $2{\times}10^{-5}$, batch 8, cross-entropy, up to 4 epochs.
+\item \textbf{BLOOM-560M QLoRA (benchmark best)}~\cite{bloom2022,dettmers2023qlora}: 4-bit quantised sequence classifier with LoRA ($r{=}8$, $\alpha{=}32$, dropout 0.05 on query-key-value), learning rate $8{\times}10^{-5}$, effective batch 8, 2 epochs, 512 tokens, as in~\cite{shibu2025scarcity}.
+\item \textbf{BanglaBERT-large}~\cite{bhattacharjee2022banglabert} and \textbf{XLM-R-large}~\cite{conneau2020xlmr}: full fine-tuning, 512 tokens, learning rate $10^{-5}$, class-weighted cross-entropy, up to 3 epochs.
+\item \textbf{Llama-3.1-8B-Instruct QLoRA}~\cite{grattafiori2024llama3}: 4-bit, LoRA $r{=}16$ on all attention projections, 1 epoch on 16,000 training articles (all fakes plus sampled authentic articles), 256 tokens.
+\item \textbf{LLM-edit augmentation (ours)}: an open LLM (Llama-3.1-8B-Instruct), different from the stress-test generator, edits 1--3 phrases in real \emph{training} articles to falsify a number, claim or outcome. The edited articles are added as fakes, and BanglaBERT-large is retrained with the same recipe. Of 900 edited articles, 315 (35\%) contained edits that could be applied verbatim and were kept, raising the training set to 41,185 articles (18.4\% fake).
+\end{itemize}
+
+\textbf{Refined training recipe.} To test whether the failure is a training problem, we retrain XLM-R-large and BanglaBERT-large with head+tail truncation (first 75\% and last 25\% of the 512-token budget), the 441 contradictory duplicate texts removed, layer-wise learning-rate decay (0.95, top rate $1.5{\times}10^{-5}$) and validation every half epoch.
+
+\textbf{Evidence-grounded verifier.} For each article we retrieve the most similar authentic report from an archive of the authentic training and validation articles (character 3--5-gram TF-IDF cosine). For the stress test, one evidence report is chosen per story using the \emph{original} article and shared by its three versions; any archive article with cosine $\geq 0.90$ to the original is excluded, so the original never serves as its own evidence. If the best evidence has cosine $< 0.45$, the system answers \emph{not sure}. An instruction-tuned LLM (Qwen3-8B or Qwen3-14B~\cite{yang2025qwen3}, 4-bit, no fine-tuning) reads the evidence and the article and is asked whether the article states something that \emph{directly conflicts} with the evidence about the same detail (a number, date, person, place, quote or outcome); details the evidence does not mention are explicitly not conflicts. The fake score is $\log P(\text{B}) - \log P(\text{A})$ for the answer letters ``A = no direct conflict'' and ``B = conflict''; the model's own answer (score $> 0$) is its decision, so no threshold is tuned. As a training-free baseline we also count the numbers in the article that do not appear in the evidence.
+
+\textbf{Protocol.} The best epoch and an optional decision threshold are chosen on validation macro-F1; test and stress-test predictions are made once. Experiments run on a single NVIDIA T4 GPU (Kaggle) with random seed 42.
+
+\textbf{Metrics.} On BanFakeNews-2.0 we report macro-F1 on the full test set, on new and repeated stories, and fake recall. On the stress test we report the share of fabricated articles flagged (\emph{AI fakes caught}), false alarms on authentic originals and on faithful rewrites, recall per manipulation type, and a threshold-free \emph{pair score}: the share of the 150 pairs in which the model gives the fabricated version a higher fake score than its faithful rewrite (50\% is chance).
+
+% ---------------------------------------------------------------------
+
+\section{Implementation Details}
+\textbf{Environment.} All experiments run as Kaggle notebooks on one NVIDIA T4 GPU (16\,GB) for the neural models and on CPU for the SVM. We use Python with PyTorch, Hugging Face Transformers, PEFT and bitsandbytes for LoRA/QLoRA, and scikit-learn for the SVM and metrics. The pipeline is split into notebooks: data cleaning and checks (00), one notebook per detector (01--06), augmentation (07), result aggregation (08), the evidence verifier (10, 12), the refined training recipe (11) and fine-grained labels with abstention (13). The verifier runs Qwen3-8B and Qwen3-14B in 4-bit on two T4 GPUs in parallel, one model per GPU, with a 68-minute time limit imposed by the weekly GPU quota. All notebooks share the same data-loading and evaluation code.
+
+\textbf{Training.} We use one training loop for all transformer models: AdamW, linear warm-up and decay, mixed-precision (fp16) training, gradient clipping at 1.0 and length-sorted dynamic padding. After each epoch the model is evaluated on validation; we keep the weights of the best epoch and stop early when validation macro-F1 falls for two consecutive epochs. Table~\ref{tab:hparams} lists the settings and training times.
+
+\begin{table}[t]
+\centering
+\caption{Training settings. Eff.\ batch = batch size $\times$ gradient accumulation. Time = wall-clock training and inference on one T4.}
+\label{tab:hparams}
+\setlength{\tabcolsep}{3pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+Model & Tokens & Eff.\ batch & LR & Epochs & Time \\
+\midrule
+SVM (char+word TF-IDF) & -- & -- & -- & -- & 64 min$^*$ \\
+SagorBERT & 512 & 8 & 2e-5 & 4 & 1.4 h \\
+BLOOM-560M QLoRA & 512 & 8 & 8e-5 & 2 & 5.1 h \\
+BanglaBERT-large & 512 & 16 & 1e-5 & 3 & 2.5 h \\
+XLM-R-large & 512 & 16 & 1e-5 & 3 & 3.6 h \\
+Llama-3.1-8B QLoRA & 256 & 16 & 1e-4 & 1 & 6.4 h \\
+BanglaBERT-L + LLM edits & 512 & 16 & 1e-5 & 3 & 4.1 h$^\ddagger$ \\
+\bottomrule
+\end{tabular}}\\[2pt]
+{\scriptsize $^*$CPU, all three SVM variants. $^\ddagger$Including 1.6 h of edit generation.}
+\end{table}
+
+\textbf{Threshold.} Each model outputs a fake probability (for the SVM, the negative decision value). We report results at the default threshold (0.5, or 0 for the SVM) and at the threshold that maximises validation macro-F1, chosen from 197 quantiles of the validation scores.
+
+\textbf{Stress-test generation.} For each of the 150 source articles, the LLM received the article and the target manipulation type and returned the faithful rewrite, the fabricated version and a short description of what was changed, which we keep for analysis. All 450 articles pass through the same cleaning as the corpus.
+
+\textbf{Augmentation.} Llama-3.1-8B-Instruct (4-bit) was prompted with a real training article (first 220 words) and a manipulation type, and asked to return 1--3 exact phrases and their false replacements as JSON. Edits were applied only if the original phrase occurred verbatim in the article; 315 of 900 articles yielded at least one applied edit (numbers 133, outcomes 97, claims 85).
+
+\textbf{Statistics.} For catch rates on 150 fabrications we report 95\% Wilson intervals. All transformer models use random seed 42.
+
+\section{Results}
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_main.pdf}
+\caption{In-distribution macro-F1 on the BanFakeNews-2.0 test set (blue) against the share of the 150 LLM-fabricated articles each detector flags (orange). Thresholds tuned on validation.}
+\label{fig:main}
+\end{figure}
+\begin{table*}[t]
+\centering
+\caption{Results on the official BanFakeNews-2.0 test set (macro-F1; fake recall) and on the LLM-fabrication stress test. Threshold tuned on validation unless marked (default). Published macro-F1 from~\cite{shibu2025scarcity}; $^\dagger$the paper reports XLM-RoBERTa without naming the variant. FA: false alarms; Pair: share of pairs in which the fabrication receives the higher fake score (chance = 50).}
+\label{tab:main}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccc|cccc}
+\toprule
+& \multicolumn{5}{c|}{BanFakeNews-2.0 test} & \multicolumn{4}{c}{LLM stress test} \\
+Model & Published & All & New & Repeated & Fake rec. & AI fakes caught & FA orig. & FA rewrite & Pair \\
+\midrule
+SVM, raw text (default) & 86 & 86.5 & 93.2 & 73.8 & 70.9 & 0.0 & 0.0 & 0.0 & 48.0 \\
+SVM, clean text (default) & -- & 85.8 & 92.9 & 72.8 & 70.0 & 0.0 & 0.0 & 0.0 & 44.7 \\
+SVM, tuned & -- & 86.6 & 90.8 & 78.1 & 65.8 & 0.0 & 0.7 & 0.0 & 42.0 \\
+SagorBERT & 87 & 86.6 & 91.2 & 77.5 & 65.4 & 0.7 & 0.7 & 0.0 & 43.3 \\
+BLOOM-560M QLoRA & 89 & 88.8 & 93.0 & 80.3 & 70.9 & 0.0 & 1.3 & 1.3 & 50.7 \\
+BanglaBERT-large & -- & 89.3 & 94.0 & 79.9 & 70.4 & 0.0 & 0.7 & 0.0 & 52.0 \\
+XLM-R-large$^\dagger$ & 83 & \textbf{89.6} & \textbf{94.2} & \textbf{80.6} & 72.0 & 0.0 & 0.0 & 0.0 & 50.0 \\
+Llama-3.1-8B QLoRA & -- & 85.0 & 89.9 & 75.1 & 63.9 & 1.3 & 1.3 & 0.7 & 36.7 \\
+\midrule
+BanglaBERT-large + LLM edits (ours) & -- & 89.3 & 93.9 & 80.4 & 70.5 & 0.0 & 0.0 & 0.0 & 48.0 \\
+Ensemble (BanglaBERT-L + edits, SVM) & -- & 89.3 & 94.0 & 80.0 & 71.0 & 0.0 & 0.0 & 0.0 & 41.3 \\
+\bottomrule
+\end{tabular}}
+\end{table*}
+
+\textbf{Reproduction.} Our reproductions match the published scores: the SVM reaches 86.5 macro-F1 on raw text (published 86) and BLOOM-560M 88.8 (published 89). The large encoders are the strongest models on the official test set: XLM-R-large reaches 89.6, 6.6 points above the XLM-RoBERTa score reported in~\cite{shibu2025scarcity} and BanglaBERT-large 89.3 (89.4 at the default threshold). The 8B LLM classifier, trained for one epoch on a 16K subset to fit the compute budget, reaches 85.0. Removing shortcuts lowers the SVM by 0.7 points, consistent with cross-validation.
+
+\textbf{Repeated stories.} Every model loses 11--20 points on test articles that repeat a training story (72.8--80.6) compared with new stories (89.9--94.2). Because almost 40\% of repeated headlines carry the opposite label to their training copy, these articles are largely decided by which version of a story the model memorised.
+
+\textbf{LLM-fabricated news.} Fig.~\ref{fig:main} shows the central result: \emph{no model detects LLM-fabricated news}. Across the six encoder and BLOOM detectors, between 0 and 1 of the 150 fabricated articles is flagged, for every manipulation type. False alarms on the faithful rewrites are also near zero, so the detectors are not reacting to LLM style: a well-written article is simply classified as authentic, whether its facts are true or not. The pair score, which needs no threshold, stays between 37\% and 52\%: the models cannot even rank a fabricated article above its own faithful twin. Stronger in-distribution performance does not help: XLM-R-large, the best model on the official test set, flags none of the 150 fabrications and its pair score is exactly 50\%. The 8B Llama classifier flags a handful of fabrications (5 of 150 at the default threshold) but raises as many false alarms on authentic originals (4.0\%) and faithful rewrites (4.7\%), so its flags are not related to veracity, and its pair score (36.7\%) is below chance. Our augmentation baseline does not change the picture: with 315 LLM-edited fakes added, BanglaBERT-large keeps its test score (89.3) and is selected as the best model on validation by a 0.1-point margin, yet it still catches none of the fabrications (pair score 48.0\%). An ensemble of this model with the tuned SVM behaves the same. For a model that flags 0 of 150 fabrications, the 95\% Wilson upper bound on its true catch rate is 2.5\%.
+
+\textbf{Training harder.} The refined recipe raises XLM-R-large to 89.9 macro-F1 (BanglaBERT-large stays at 89.3) and both models still flag 0 of 150 fabrications (pair scores 52.0\% and 45.3\%). Better training improves the in-distribution score slightly and leaves the stress-test result unchanged.
+
+\begin{table}[t]
+\centering
+\caption{Evidence-grounded verification on the stress test. Stories with evidence: 106 of 150 (the other 44 are answered \emph{not sure}). Qwen3-14B was stopped by the compute budget after 74 stories, 52 of them with evidence. Caught and false alarms (FA) at the model's own answer, no tuned threshold. Pair: fabrication scored above its faithful rewrite.}
+\label{tab:verifier}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lcccccc}
+\toprule
+System & Stories & Pair & AUC & Caught & FA orig. & FA rewr. \\
+\midrule
+XLM-R-large, no evidence & 150 & 50.0 & -- & 0/150 & 0/150 & 0/150 \\
+Number rule + evidence & 106 & 56.6 & .685 & 83/106 & 50/106 & 48/106 \\
+Qwen3-8B + evidence & 106 & \textbf{75.5} & .711 & 36/106 & 11/106 & 10/106 \\
+Qwen3-14B + evidence & 52 & 73.1 & \textbf{.728} & 24/52 & 8/52 & 7/52 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\textbf{Evidence-grounded verification.} Table~\ref{tab:verifier} shows what changes when the detector can compare an article with another report of the same event. With no training at all, Qwen3-8B ranks the fabrication above its faithful twin in 75.5\% of the 106 stories with evidence (80 of 106; binomial $p < 10^{-6}$; 95\% CI 66.5--82.7\%), against 37--52\% for every style-based detector. At its own yes/no answer it catches 36 of 106 fabrications (34\%, CI 25.6--43.4\%) while flagging 21 of 212 authentic articles (9.9\%, CI 6.6--14.7\%), the originals and the faithful rewrites at the same rate, so the flags follow the facts rather than the writing style. The gain is largest for changed numbers (pair score 88\%), then reversed outcomes (78\%) and false claims (62\%), which are hardest because the evidence often does not mention who said what. Qwen3-14B gives a similar pair score (73.1\%) and catches more fabrications on its subset (24 of 52) at a higher false-alarm rate (15 of 104). A simple number-mismatch rule flags most fabrications but also half of the authentic articles, because two honest reports rarely print the same set of numbers. In an earlier run where the original report itself was available as evidence, Qwen3-8B ranked the fabrication above its twin in 98.7\% of pairs, which bounds what better retrieval could achieve.
+
+\textbf{Fine-grained labels and abstention.} Two further changes to the task were tested with a char+word TF-IDF LinearSVC trained on the full split (Table~\ref{tab:notsure}). Predicting the three fake sub-types and real as four classes gives a test macro-F1 of 53.6 (real 95.4, fake types 47.1, 37.3 and 34.4); collapsed back to two classes it scores 86.1, so the finer labels cost little on the original task. On the stress test, however, the four-class model calls 149 of 150 human articles, 149 of 150 faithful rewrites and all 150 fabrications \emph{real}. Letting the model answer ``not sure'' on its least confident articles raises in-domain macro-F1 from 85.6 to about 88 at 70--90\% coverage, but still catches none of the fabrications: at 50\% coverage, 48\% of them are set aside as uncertain and the other 52\% are confidently called real. Abstention helps in-domain reliability but cannot replace evidence.
+
+\begin{table}[t]
+\centering
+\caption{Selective prediction with a ``not sure'' option (LinearSVC, full training split). The least confident test articles are set aside; AI-fake columns are over the 150 fabrications.}
+\label{tab:notsure}
+\footnotesize
+\begin{tabular}{@{}cccccc@{}}
+\toprule
+Coverage & Test macro-F1 & Test acc. & \multicolumn{3}{c}{AI fakes (\%)} \\
+\cmidrule(l){4-6}
+(\%) & on judged & on judged & not sure & called real & caught \\
+\midrule
+100 & 85.6 & 91.9 & 0.0 & 100.0 & 0 \\
+90 & 88.2 & 94.2 & 1.3 & 98.7 & 0 \\
+80 & 87.9 & 95.2 & 6.7 & 93.3 & 0 \\
+70 & 88.0 & 96.2 & 19.3 & 80.7 & 0 \\
+60 & 87.9 & 96.7 & 35.3 & 64.7 & 0 \\
+50 & 88.6 & 97.3 & 48.0 & 52.0 & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ---------------------------------------------------------------------
+\section{Discussion}
+\textbf{Why detectors fail.} BanFakeNews-2.0 fakes are labelled as misleading, clickbait or satire, and many come from outlets whose style differs from mainstream reporting. Fine-tuned classifiers learn this style. An LLM fabrication changes a fact while keeping mainstream style, so it falls on the ``authentic'' side of everything the model has learned. Without external evidence, a single falsified number is unknowable: an article reporting a seizure worth 32 lakh taka instead of 15.9 lakh contains no internal signal of falsehood.
+
+\textbf{Is the test impossible by design?} One might argue that no single-article model can know that a number is wrong. Two observations show that the failure is nevertheless informative. First, the faithful rewrite controls for style: a detector that had learned anything about fabrication, such as implausible claims or headline--body mismatch, should rank the fabrication above its twin more often than chance, yet no model does (pair scores 37--52\%). Second, real-world fake news detectors are deployed exactly in this single-article setting, so our results describe what current Bangla systems would do against LLM-fabricated news. Detecting such content requires access to evidence, and our verifier shows that even a simple retrieval step changes the picture: the same fabrications that every style-based model misses are ranked above their twins in three of four stories once a related report is shown to an LLM.
+
+\textbf{Contrast with prior findings.} Su et al.~\cite{su2023biased} report that detectors over-flag LLM-written text. Our detectors show the opposite behaviour because they never saw LLM text during training; the direction of the bias depends on the training data, but in both cases the detector reacts to style rather than veracity.
+
+\textbf{Implications.} Detecting fact-level fabrication requires evidence. Our training-free verifier is a first step; its main weakness is false alarms when two honest reports differ in detail, and claims about who said what are hardest. Training a verifier on pairs of consistent and fact-edited reports, as RADAR does for English~\cite{ma2026radar}, and retrieving from a larger news archive are the natural next steps.
+
+\textbf{Limitations.} The stress test is small (150 fabrications) and produced by a single generator; the verifier's evidence comes from the same corpus (106 of 150 stories have a related report), Qwen3-14B covers only 74 stories, and its prompt was not tuned; results may differ for other LLMs and for fabrications that also change style. All transformer results use a single random seed. The augmentation experiment is small (315 edits; 35\% of attempted edits could be applied verbatim), and larger, more diverse augmentation may behave differently.
+
+% ---------------------------------------------------------------------
+\section{Conclusion}
+State-of-the-art Bangla fake news detectors reproduce their published scores on BanFakeNews-2.0, but they catch essentially none of the fabricated news produced by an LLM, regardless of model size, architecture or training recipe. Fake news detection that relies on style is blind to fact-level fabrication. Giving the detector evidence changes this: a training-free LLM verifier that reads a related report ranks the fabrication above its faithful twin in 75.5\% of stories and catches a third of the fabrications at a 10\% false-alarm rate. We will release our cleaning pipeline and evaluation code upon publication to support evidence-based Bangla misinformation detection.
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}

@@ -1,0 +1,9 @@
+# private data: never commit the cleaned splits or the AI-fabricated test articles
+data/
+*.jsonl
+ai_test.csv
+ai_edited_fakes.csv
+train.csv
+val.csv
+test.csv
+ai_sources.csv

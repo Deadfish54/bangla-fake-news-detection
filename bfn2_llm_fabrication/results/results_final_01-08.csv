@@ -1,0 +1,11 @@
+model,threshold,val_macroF1,test_macroF1,test_new_stories_F1,test_repeated_stories_F1,test_fakes_caught_pct,AI_fakes_caught_pct,false_alarm_human_real_pct,false_alarm_AI_real_pct,caught_numbers_pct,caught_claim_pct,caught_outcome_pct,pairs_AIfake_gt_AIreal_pct
+07 BanglaBERT-large + AI-edited fakes (winner on val),tuned on val,89.3,89.3,93.9,80.4,70.5,0.0,0.0,0.0,0.0,0.0,0.0,48.0
+05 XLM-R-large,tuned on val,89.2,89.6,94.2,80.6,72.0,0.0,0.0,0.0,0.0,0.0,0.0,50.0
+04 BanglaBERT-large,tuned on val,89.0,89.3,94.0,79.9,70.4,0.0,0.7,0.0,0.0,0.0,0.0,52.0
+03 BLOOM-560M QLoRA (Hrithik),tuned on val,88.6,88.8,93.0,80.3,70.9,0.0,1.3,1.3,0.0,0.0,0.0,50.7
+01 Tuned SVM (clean text),tuned on val,87.0,86.6,90.8,78.1,65.8,0.0,0.7,0.0,0.0,0.0,0.0,42.0
+02 SagorBERT (Hrithik),tuned on val,86.8,86.6,91.2,77.5,65.4,0.7,0.7,0.0,2.0,0.0,0.0,43.3
+06 Llama-3.1-8B QLoRA,tuned on val,86.1,85.0,89.9,75.1,63.9,1.3,1.3,0.7,2.0,0.0,2.0,36.7
+01 Hrithik SVM (raw text),tuned on val,86.0,86.5,93.0,74.4,70.0,0.0,0.0,0.0,0.0,0.0,0.0,48.0
+01 Hrithik SVM (clean text),tuned on val,85.1,85.8,92.9,72.8,70.0,0.0,0.0,0.0,0.0,0.0,0.0,44.7
+08 Ensemble (07 + tuned SVM),tuned on val,89.1,89.3,94.0,80.0,71.0,0.0,0.0,0.0,0.0,0.0,0.0,41.3

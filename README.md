@@ -47,3 +47,10 @@ On the shared LLM evaluation subsets:
 ## Running
 
 All notebooks were run on Kaggle (GPU). Attach the BanFakeNews-2.0 and BanglaFakeNews2025 datasets, and add a Hugging Face token as a Kaggle secret for the gated LLMs (Llama, Gemma). No tokens are stored in this repo.
+
+---
+
+## New study (Nov 2026): LLM-fabricated Bangla news
+
+Work on BanFakeNews-2.0 only, testing whether detectors can catch fake news written by an LLM, is in
+[`bfn2_llm_fabrication/`](bfn2_llm_fabrication/). It contains notebooks (Kaggle and Colab), results and the paper source.

@@ -1,0 +1,5 @@
+,pred fake type 0,pred fake type 1,pred fake type 2,pred real
+true fake type 0,169,37,74,67
+true fake type 1,56,157,98,133
+true fake type 2,125,192,251,449
+true real,20,12,19,7223
