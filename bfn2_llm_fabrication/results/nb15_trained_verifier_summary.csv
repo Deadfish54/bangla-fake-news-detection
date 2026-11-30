@@ -1,0 +1,3 @@
+stories,n,pair_fake_gt_rewrite_pct,pair_fake_gt_original_pct,AUC,caught_at_0.5,false_alarms_at_0.5,caught_at_10pct_dev_FA,false_alarms_at_10pct_dev_FA
+NB12 subset (ev sim >= 0.45),106,60.4,53.8,0.60,45/106,60/212,32/106,37/212
+all 150 stories,150,56.0,50.0,0.58,66/150,101/300,39/150,51/300

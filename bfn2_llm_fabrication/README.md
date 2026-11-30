@@ -7,7 +7,7 @@ East Delta University, Department of Computer Science & Engineering
 
 Detectors trained on BanFakeNews-2.0 reach about 90 macro-F1. Can they catch fake news **fabricated by an LLM**?
 We built a 450-article stress test: 150 real articles, 150 faithful LLM rewrites and 150 LLM fabrications.
-Each fabrication changes one fact (a number, a claim or an outcome) of a real story.
+Each fabrication changes the facts of a real story (numbers, a claim or the outcome); 36% change two or more details.
 
 ## Main results
 
@@ -19,11 +19,13 @@ Each fabrication changes one fact (a number, a claim or an outcome) of a real st
 | **Qwen3-8B + retrieved evidence, zero-shot (NB12)** | **75.5%** (p < 10⁻⁶) | **36 / 106** | **21 / 212** |
 | Qwen3-14B + evidence (NB12, partial run) | 73.1% | 24 / 52 | 15 / 104 |
 | Ceiling: the original report given as evidence (NB10) | 98.7% | – | – |
+| Trained verifier: XLM-R-large on 18k synthetic article + evidence pairs (NB15, Colab) | 60.4% (numbers 81.8%, claims/outcomes ≈50%) | 45 / 106 | 60 / 212 |
+| Word-novelty rule (not a real detector, see `results/confound_check_word_novelty.md`) | 96.2% | – | – |
 
 \*Pair score is how often the fabrication is ranked above its faithful twin; 50% is chance.
 
 **Takeaway:** classifiers trained on articles alone learn writing style, not facts, so more training cannot fix the problem.
-Checking the article against another report of the same event can.
+Checking the article against another report of the same event can. A verifier *trained* on simple synthetic edits learns numbers well but not claims or outcomes, and the stress test has a word-novelty confound (see `results/`), so a minimal-edit stress test is the next step.
 
 ## Notebooks
 
