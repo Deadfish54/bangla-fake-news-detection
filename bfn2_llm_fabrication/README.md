@@ -39,6 +39,7 @@ Checking the article against another report of the same event can. A verifier *t
 | `BFN2_13` | 4 classes + "not sure" (selective prediction), CPU | [![Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Deadfish54/bangla-fake-news-detection/blob/main/bfn2_llm_fabrication/notebooks/BFN2_13_finegrained_notsure.ipynb) |
 | `BFN2_14` | Stronger verifier: hybrid BGE-M3 retrieval + Gemma 3 (27B on Kaggle T4 x2, 12B on one Colab T4), optional Gemini | [![Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Deadfish54/bangla-fake-news-detection/blob/main/bfn2_llm_fabrication/notebooks/BFN2_14_stronger_verifier.ipynb) |
 | `BFN2_15` | **Trained Bangla verifier** (XLM-R-large cross-encoder on article + evidence pairs) | [![Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Deadfish54/bangla-fake-news-detection/blob/main/bfn2_llm_fabrication/notebooks/BFN2_15_trained_verifier.ipynb) |
+| `BFN2_16` | **Decompose-then-verify**: every sentence checked against its closest evidence sentences (HiSS / FActScore style) + hybrid BGE-M3 retrieval, Qwen3-8B | [![Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Deadfish54/bangla-fake-news-detection/blob/main/bfn2_llm_fabrication/notebooks/BFN2_16_decompose_verify.ipynb) |
 
 Notebooks 10 and 11 are still on Kaggle and will be added here.
 
