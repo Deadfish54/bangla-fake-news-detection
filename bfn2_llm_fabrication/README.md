@@ -18,6 +18,8 @@ Each fabrication changes the facts of a real story (numbers, a claim or the outc
 | 4 classes + "not sure" option (NB13) | – | 0 / 150 | – |
 | **Qwen3-8B + retrieved evidence, zero-shot (NB12)** | **75.5%** (p < 10⁻⁶) | **36 / 106** | **21 / 212** |
 | Qwen3-14B + evidence (NB12, partial run) | 73.1% | 24 / 52 | 15 / 104 |
+| **Gemma 3 27B + hybrid evidence (NB14, Kaggle)** | **86.8%** (CI 79.0-92.0) | 48 / 106 | 32 / 212 |
+| Sentence-level checking, Qwen3-8B (NB16) | 72.8% (numbers 97%) | – | – |
 | Ceiling: the original report given as evidence (NB10) | 98.7% | – | – |
 | Trained verifier: XLM-R-large on 18k synthetic article + evidence pairs (NB15, Colab) | 60.4% (numbers 81.8%, claims/outcomes ≈50%) | 45 / 106 | 60 / 212 |
 | Word-novelty rule (not a real detector, see `results/confound_check_word_novelty.md`) | 96.2% | – | – |
