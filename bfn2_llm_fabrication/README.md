@@ -7,7 +7,7 @@ East Delta University, Department of Computer Science & Engineering
 
 Detectors trained on BanFakeNews-2.0 reach about 90 macro-F1. Can they catch fake news **fabricated by an LLM**?
 We built a 450-article stress test: 150 real articles, 150 faithful LLM rewrites and 150 LLM fabrications.
-Each fabrication changes the facts of a real story (numbers, a claim or the outcome); 36% change two or more details.
+Each fabrication changes the facts of a real story (numbers, a claim or the outcome); 34% change two or more details.
 
 ## Main results
 
