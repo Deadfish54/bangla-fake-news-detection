@@ -87,10 +87,12 @@ print(DATA_VERSION, data.groupby('split').y.agg(['size', 'sum']).rename(columns=
 
 md("## 2 · Optional: apply our fine-grained type labels")
 code("""if USE_TYPE_LABELS:
-    tl = pd.read_csv(find('type_labels.csv'))          # columns: key, type  (from the labelling sheet)
+    tl = pd.read_csv(find('type_labels.csv'))          # columns: key, type, g  (key = md5 of whitespace-normalised Content)
+    data['key_simple'] = data.Content.fillna('').map(lambda s: hashlib.md5(re.sub(r'\\s+', ' ', str(s)).strip().encode()).hexdigest())
     not_fake = set(tl[tl.type.isin(['factcheck', 'genuine', 'notnews'])].key)
+    print('type labels matched in data:', data.key_simple.isin(set(tl.key)).sum(), 'of', len(tl))
     before = len(data)
-    data = data[~(data.key.isin(not_fake) & (data.y == 1))]
+    data = data[~(data.key_simple.isin(not_fake) & (data.y == 1))]
     print(f'dropped {before-len(data)} fake-labelled items that our labels say are not fake news')""")
 
 md("## 3 · Shortcut probes (TF-IDF + logistic regression)")
@@ -218,7 +220,36 @@ flips.to_csv(f'{OUT}/flips_{DATA_VERSION}.csv', index=False); flips""")
 
 md("""## 6 · What to run
 
-Run twice: `DATA_VERSION='original'` and `DATA_VERSION='clean'`. After the type labels are finished, run once more with `USE_TYPE_LABELS=True`. All tables are saved in `bfn2_20_out/`.""")
+Run twice: `DATA_VERSION='original'` and `DATA_VERSION='clean'`, then once with `USE_TYPE_LABELS=True` (needs `type_labels.csv` as a Kaggle input). Section 7 needs `type_labels.csv` too. All tables are saved in `bfn2_20_out/`.""")
+
+md("""## 7 · Fake-type classifier on our labels (5-fold, BanglaBERT)
+
+Uses `type_labels.csv` (300 labelled fake-class articles). Three classes: satire, not_fake (appears genuine + fact-check + not news), other_fake (clickbait + misleading + fabricated). Small data, so 5-fold cross-validation, 1 seed.""")
+code("""from sklearn.model_selection import StratifiedKFold
+tl = pd.read_csv(find('type_labels.csv'))
+raw['key_simple'] = raw.Content.fillna('').map(lambda s: hashlib.md5(re.sub(r'\\s+', ' ', str(s)).strip().encode()).hexdigest())
+T = raw.drop_duplicates('key_simple').merge(tl, left_on='key_simple', right_on='key')
+classes = sorted(T.g.unique()); T['yy'] = T.g.map({c: i for i, c in enumerate(classes)})
+print(T.g.value_counts())
+preds = np.zeros(len(T), dtype=int)
+for fold, (tr, te) in enumerate(StratifiedKFold(5, shuffle=True, random_state=0).split(T, T.yy)):
+    m = AutoModelForSequenceClassification.from_pretrained(MODEL_NAME, num_labels=len(classes)).to(dev)
+    A = T.iloc[tr].assign(y=T.yy.iloc[tr].values); B = T.iloc[te]
+    dl = DataLoader(DS(A), batch_size=BATCH, shuffle=True, collate_fn=collate)
+    opt = torch.optim.AdamW(m.parameters(), lr=3e-5, weight_decay=0.01)
+    for ep in range(5):
+        m.train()
+        for b in dl:
+            b = {k: v.to(dev) for k, v in b.items()}; y = b.pop('labels')
+            loss = torch.nn.functional.cross_entropy(m(**b).logits.float(), y)
+            opt.zero_grad(); loss.backward(); opt.step()
+    m.eval()
+    with torch.no_grad():
+        enc = tok((B.h + ' [SEP] ' + B.c).tolist(), truncation=True, max_length=MAX_LEN, padding=True, return_tensors='pt').to(dev)
+        preds[te] = m(**enc).logits.argmax(-1).cpu().numpy()
+    print('fold', fold, 'done'); del m; torch.cuda.empty_cache()
+print(classification_report(T.yy, preds, target_names=classes, digits=3))
+pd.DataFrame({'class': classes}).to_csv(f'{OUT}/type_classes.csv', index=False)""")
 
 nb['cells'] = C
 nb.metadata['kernelspec'] = {'name': 'python3', 'display_name': 'Python 3', 'language': 'python'}

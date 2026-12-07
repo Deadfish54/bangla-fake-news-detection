@@ -1,0 +1,5 @@
+data,model,train_n,test_n,test_macroF1,test_fakeF1
+original,LogReg word+char,42378,9082,86.91,78.26
+original,LinearSVC word+char,42378,9082,85.12,75.83
+clean,LogReg word+char,39059,8159,91.26,84.8
+clean,LinearSVC word+char,39059,8159,90.94,84.35
