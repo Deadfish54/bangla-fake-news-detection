@@ -28,10 +28,10 @@ warnings.filterwarnings('ignore')
 
 # ---------------- settings ----------------
 FAST_DEV_RUN   = False          # True = small samples, a few minutes, only to check the pipeline
-DATA_VERSION   = 'clean'        # 'original' = authors' splits as released; 'clean' = our cleaned splits
+DATA_VERSIONS  = ['original', 'clean']   # run both: authors' splits as released, and our cleaned splits
 USE_TYPE_LABELS = False         # True = drop fake items we labelled factcheck / genuine / notnews (needs type_labels.csv)
 MODEL_NAME     = 'csebuetnlp/banglabert'
-SEEDS          = [42, 43, 44]
+SEEDS          = [42]            # add 43, 44 for the final paper run (about 20-25 min per seed per version on a T4)
 MAX_LEN        = 256
 EPOCHS         = 3
 LR             = 2e-5
@@ -45,6 +45,22 @@ code("""def find(name):
     hits = glob.glob(f'/kaggle/input/**/{name}', recursive=True) + glob.glob(f'**/{name}', recursive=True)
     if not hits: raise FileNotFoundError(f'{name} not found: add the BanFakeNews-2.0 dataset as input')
     return hits[0]
+
+# Not on Kaggle with the dataset attached? Download the authors' official splits from their GitHub (Shibu4064/IndoNLP)
+# and our type labels from our repo.
+if not glob.glob('/kaggle/input/**/train_cleaned.csv', recursive=True) and not glob.glob('**/train_cleaned.csv', recursive=True):
+    import subprocess, urllib.request
+    subprocess.run('pip -q install py7zr', shell=True)
+    import py7zr
+    os.makedirs('bfn2_data', exist_ok=True)
+    for sp in ['train', 'val', 'test']:
+        url = f'https://github.com/Shibu4064/IndoNLP/raw/main/Datasets/{sp}_cleaned.7z'
+        urllib.request.urlretrieve(url, f'bfn2_data/{sp}.7z')
+        with py7zr.SevenZipFile(f'bfn2_data/{sp}.7z', 'r') as z: z.extractall('bfn2_data')
+    print('downloaded:', glob.glob('bfn2_data/**/*.csv', recursive=True))
+if not glob.glob('**/type_labels.csv', recursive=True) and not glob.glob('/kaggle/input/**/type_labels.csv', recursive=True):
+    import urllib.request
+    urllib.request.urlretrieve('https://raw.githubusercontent.com/Deadfish54/bangla-fake-news-detection/main/bfn2_llm_fabrication/labeling/type_labels.csv', 'type_labels.csv')
 
 def norm(s):
     s = '' if pd.isna(s) else str(s)
@@ -82,23 +98,27 @@ def make_clean(df):
     d = d.sort_values('o').drop_duplicates('key', keep='first')   # a text stays only in its earliest split
     return d.drop(columns='o')
 
-data = make_clean(raw) if DATA_VERSION == 'clean' else raw[raw.c.str.len() > 0].copy()
-print(DATA_VERSION, data.groupby('split').y.agg(['size', 'sum']).rename(columns={'sum': 'fake'}))""")
+DATA = {'clean': make_clean(raw), 'original': raw[raw.c.str.len() > 0].copy()}
+for v in DATA_VERSIONS:
+    print(v, DATA[v].groupby('split').y.agg(['size', 'sum']).rename(columns={'sum': 'fake'}).to_dict())""")
 
 md("## 2 · Optional: apply our fine-grained type labels")
 code("""if USE_TYPE_LABELS:
     tl = pd.read_csv(find('type_labels.csv'))          # columns: key, type, g  (key = md5 of whitespace-normalised Content)
+    data = DATA['clean']
     data['key_simple'] = data.Content.fillna('').map(lambda s: hashlib.md5(re.sub(r'\\s+', ' ', str(s)).strip().encode()).hexdigest())
     not_fake = set(tl[tl.type.isin(['factcheck', 'genuine', 'notnews'])].key)
     print('type labels matched in data:', data.key_simple.isin(set(tl.key)).sum(), 'of', len(tl))
     before = len(data)
     data = data[~(data.key_simple.isin(not_fake) & (data.y == 1))]
-    print(f'dropped {before-len(data)} fake-labelled items that our labels say are not fake news')""")
+    print(f'dropped {before-len(data)} fake-labelled items that our labels say are not fake news')
+    DATA['clean_typed'] = data; DATA_VERSIONS = DATA_VERSIONS + ['clean_typed']""")
 
 md("## 3 · Shortcut probes (TF-IDF + logistic regression)")
-code("""TR, VA, TE = (data[data.split == s] for s in ['train', 'val', 'test'])
-if FAST_DEV_RUN:
-    TR = TR.sample(4000, random_state=0); TE = TE.sample(2000, random_state=0)
+code("""def splits(v):
+    d = DATA[v]; TR, VA, TE = (d[d.split == s] for s in ['train', 'val', 'test'])
+    if FAST_DEV_RUN: TR, VA, TE = TR.sample(800, random_state=0), VA.sample(400, random_state=0), TE.sample(400, random_state=0)
+    return TR, VA, TE
 
 def probe(fx, name, an='word', ng=(1, 2)):
     v = TfidfVectorizer(analyzer=an, ngram_range=ng, max_features=200000, sublinear_tf=True)
@@ -112,13 +132,18 @@ def surface(d):
     return np.c_[np.log1p(c.str.len()), np.log1p(d.h.str.len()), c.str.count('।') / L * 1000,
                  c.str.count('[A-Za-z]') / L * 1000, c.str.count('[0-9০-৯]') / L * 1000, c.str.count('[?!]') / L * 1000]
 
-rows = [probe(lambda d: d.h + ' ' + d.c, 'full headline + content'),
-        probe(lambda d: d.h + ' ' + d.c.str[60:-60], 'body without first/last 60 chars'),
-        probe(lambda d: d.c.str[:60] + ' ' + d.c.str[-60:], 'ONLY first + last 60 chars', 'char_wb', (2, 4)),
-        probe(lambda d: d.h, 'headline only')]
-gb = GradientBoostingClassifier().fit(surface(TR), TR.y); p = gb.predict(surface(TE))
-rows.append({'probe': '6 surface statistics only', 'macroF1': round(100 * f1_score(TE.y, p, average='macro'), 1), 'fakeF1': round(100 * f1_score(TE.y, p), 1)})
-probes = pd.DataFrame(rows); probes.to_csv(f'{OUT}/probes_{DATA_VERSION}.csv', index=False); probes""")
+allp = []
+for v in DATA_VERSIONS:
+  TR, VA, TE = splits(v)
+  rows = [probe(lambda d: d.h + ' ' + d.c, 'full headline + content'),
+          probe(lambda d: d.h + ' ' + d.c.str[60:-60], 'body without first/last 60 chars'),
+          probe(lambda d: d.c.str[:60] + ' ' + d.c.str[-60:], 'ONLY first + last 60 chars', 'char_wb', (2, 4)),
+          probe(lambda d: d.h, 'headline only')]
+  gb = GradientBoostingClassifier().fit(surface(TR), TR.y); p = gb.predict(surface(TE))
+  rows.append({'probe': '6 surface statistics only', 'macroF1': round(100 * f1_score(TE.y, p, average='macro'), 1), 'fakeF1': round(100 * f1_score(TE.y, p), 1)})
+  for r in rows: r['data'] = v
+  allp += rows
+probes = pd.DataFrame(allp); probes.to_csv(f'{OUT}/probes.csv', index=False); probes""")
 
 md("## 4 · Fine-tune BanglaBERT (3 seeds, threshold chosen on validation)")
 code("""import torch
@@ -141,6 +166,7 @@ def collate(b):
 
 @torch.no_grad()
 def predict_proba(model, texts, bs=64):
+    if len(texts) == 0: return np.array([])
     model.eval(); out = []
     for i in range(0, len(texts), bs):
         enc = tok(texts[i:i+bs], truncation=True, max_length=MAX_LEN, padding=True, return_tensors='pt').to(dev)
@@ -184,43 +210,60 @@ def run_seed(seed, TR, VA, TE):
            'test_fakeF1': round(100 * f1_score(TE.y, (pt >= thr).astype(int)), 2)}
     return model, thr, pt, res
 
-if FAST_DEV_RUN:
-    TR, VA, TE = TR.sample(800, random_state=0), VA.sample(400, random_state=0), TE.sample(400, random_state=0)
-    SEEDS, EPOCHS = SEEDS[:1], 1
-results, model, thr = [], None, 0.5
-for s in SEEDS:
-    if model is not None: del model; torch.cuda.empty_cache()
-    model, thr, pt, r = run_seed(s, TR, VA, TE); results.append(r); print(r)
-res = pd.DataFrame(results); res.to_csv(f'{OUT}/banglabert_{DATA_VERSION}.csv', index=False)
-print(res); print('mean test macroF1 %.2f ± %.2f' % (res.test_macroF1.mean(), res.test_macroF1.std()))""")
+if FAST_DEV_RUN: SEEDS, EPOCHS = SEEDS[:1], 1
+results, MODELS, model = [], {}, None
+for v in DATA_VERSIONS:
+    TR, VA, TE = splits(v)
+    for s in SEEDS:
+        if model is not None: del model; torch.cuda.empty_cache()
+        model, thr, pt, r = run_seed(s, TR, VA, TE); r['data'] = v; results.append(r); print(r)
+        pd.DataFrame(results).to_csv(f'{OUT}/banglabert_results.csv', index=False)   # saved after every run
+    MODELS[v] = (model.state_dict(), thr)
+    # cross-test: model trained on this version, scored on the ORIGINAL test split (same test as the paper)
+    if v != 'original':
+        _, _, TE0 = splits('original'); p0 = predict_proba(model, (TE0.h + ' [SEP] ' + TE0.c).tolist())
+        results.append({'seed': SEEDS[-1], 'threshold': thr, 'data': v + ' -> original test',
+                        'test_macroF1': round(100 * f1_score(TE0.y, (p0 >= thr).astype(int), average='macro'), 2),
+                        'test_fakeF1': round(100 * f1_score(TE0.y, (p0 >= thr).astype(int)), 2)})
+        print(results[-1])
+res = pd.DataFrame(results); res.to_csv(f'{OUT}/banglabert_results.csv', index=False)
+print(res.groupby('data').test_macroF1.agg(['mean', 'std', 'count']))""")
 
 md("## 5 · Flip tests on the fine-tuned model (last seed)")
 code("""K = 60
-pt_full = predict_proba(model, (TE.h + ' [SEP] ' + TE.c).tolist())
-pred = (pt_full >= thr).astype(int)
-fk = TE[(TE.y == 1) & (pred == 1)].reset_index(drop=True); rl = TE[(TE.y == 0) & (pred == 0)].reset_index(drop=True)
-if len(rl) > 2000: rl = rl.sample(2000, random_state=0).reset_index(drop=True)
+covid = ' দেশে করোনা পরিস্থিতি নিয়ে স্বাস্থ্য অধিদপ্তর নতুন নির্দেশনা দিয়েছে। '
+flood = ' দেশে বন্যা পরিস্থিতি নিয়ে দুর্যোগ অধিদপ্তর নতুন নির্দেশনা দিয়েছে। '
 
 def swap(target, donor):
+    if len(target) == 0 or len(donor) == 0: return []
     d = donor.sample(len(target), replace=True, random_state=1).reset_index(drop=True)
     return (target.h + ' [SEP] ' + d.c.str[:K] + target.c.str[K:-K] + d.c.str[-K:]).tolist()
 
-def flip(texts, to): return float(np.mean((predict_proba(model, texts) >= thr).astype(int) == to))
-covid = ' দেশে করোনা পরিস্থিতি নিয়ে স্বাস্থ্য অধিদপ্তর নতুন নির্দেশনা দিয়েছে। '
-flood = ' দেশে বন্যা পরিস্থিতি নিয়ে দুর্যোগ অধিদপ্তর নতুন নির্দেশনা দিয়েছে। '
-flips = pd.DataFrame([
-    {'test': 'fake gets a real article start/end', 'flip_%': 100 * flip(swap(fk, rl), 0), 'n': len(fk)},
-    {'test': 'control: fake gets another fake start/end', 'flip_%': 100 * flip(swap(fk, fk), 0), 'n': len(fk)},
-    {'test': 'real gets a fake article start/end', 'flip_%': 100 * flip(swap(rl, fk), 1), 'n': len(rl)},
-    {'test': 'control: real gets another real start/end', 'flip_%': 100 * flip(swap(rl, rl), 1), 'n': len(rl)},
-    {'test': 'real + one COVID sentence', 'flip_%': 100 * flip((rl.h + ' [SEP] ' + rl.c + covid).tolist(), 1), 'n': len(rl)},
-    {'test': 'real + same sentence about floods', 'flip_%': 100 * flip((rl.h + ' [SEP] ' + rl.c + flood).tolist(), 1), 'n': len(rl)},
-]).round(2)
-flips.to_csv(f'{OUT}/flips_{DATA_VERSION}.csv', index=False); flips""")
+def flip(texts, to, thr):
+    if len(texts) == 0: return float('nan')
+    return float(np.mean((predict_proba(model, texts) >= thr).astype(int) == to))
+
+allflips = []
+for v in DATA_VERSIONS:
+    model.load_state_dict(MODELS[v][0]); thr = MODELS[v][1]
+    TR, VA, TE = splits(v)
+    pred = (predict_proba(model, (TE.h + ' [SEP] ' + TE.c).tolist()) >= thr).astype(int)
+    fk = TE[(TE.y == 1) & (pred == 1)].reset_index(drop=True); rl = TE[(TE.y == 0) & (pred == 0)].reset_index(drop=True)
+    if len(rl) > 2000: rl = rl.sample(2000, random_state=0).reset_index(drop=True)
+    allflips.append(pd.DataFrame([
+        {'data': v, 'test': 'fake gets a real article start/end', 'flip_%': 100 * flip(swap(fk, rl), 0, thr), 'n': len(fk)},
+        {'data': v, 'test': 'control: fake gets another fake start/end', 'flip_%': 100 * flip(swap(fk, fk), 0, thr), 'n': len(fk)},
+        {'data': v, 'test': 'real gets a fake article start/end', 'flip_%': 100 * flip(swap(rl, fk), 1, thr), 'n': len(rl)},
+        {'data': v, 'test': 'control: real gets another real start/end', 'flip_%': 100 * flip(swap(rl, rl), 1, thr), 'n': len(rl)},
+        {'data': v, 'test': 'real + one COVID sentence', 'flip_%': 100 * flip((rl.h + ' [SEP] ' + rl.c + covid).tolist(), 1, thr), 'n': len(rl)},
+        {'data': v, 'test': 'real + same sentence about floods', 'flip_%': 100 * flip((rl.h + ' [SEP] ' + rl.c + flood).tolist(), 1, thr), 'n': len(rl)},
+    ]).round(2))
+flips = pd.concat(allflips); flips.to_csv(f'{OUT}/flips.csv', index=False); flips""")
+
 
 md("""## 6 · What to run
 
-Run twice: `DATA_VERSION='original'` and `DATA_VERSION='clean'`, then once with `USE_TYPE_LABELS=True` (needs `type_labels.csv` as a Kaggle input). Section 7 needs `type_labels.csv` too. All tables are saved in `bfn2_20_out/`.""")
+One run covers both versions (original and clean); set `USE_TYPE_LABELS=True` to add a third version with the not-really-fake items removed. On Colab the data downloads by itself. All tables are saved in `bfn2_20_out/`.""")
 
 md("""## 7 · Fake-type classifier on our labels (5-fold, BanglaBERT)
 
@@ -233,7 +276,7 @@ classes = sorted(T.g.unique()); T['yy'] = T.g.map({c: i for i, c in enumerate(cl
 print(T.g.value_counts())
 preds = np.zeros(len(T), dtype=int)
 for fold, (tr, te) in enumerate(StratifiedKFold(5, shuffle=True, random_state=0).split(T, T.yy)):
-    m = AutoModelForSequenceClassification.from_pretrained(MODEL_NAME, num_labels=len(classes)).to(dev)
+    m = AutoModelForSequenceClassification.from_pretrained(MODEL_NAME, num_labels=len(classes), ignore_mismatched_sizes=True).to(dev)
     A = T.iloc[tr].assign(y=T.yy.iloc[tr].values); B = T.iloc[te]
     dl = DataLoader(DS(A), batch_size=BATCH, shuffle=True, collate_fn=collate)
     opt = torch.optim.AdamW(m.parameters(), lr=3e-5, weight_decay=0.01)
