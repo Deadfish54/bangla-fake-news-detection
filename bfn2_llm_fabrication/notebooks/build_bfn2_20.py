@@ -29,7 +29,7 @@ warnings.filterwarnings('ignore')
 # ---------------- settings ----------------
 FAST_DEV_RUN   = False          # True = small samples, a few minutes, only to check the pipeline
 DATA_VERSIONS  = ['original', 'clean']   # run both: authors' splits as released, and our cleaned splits
-USE_TYPE_LABELS = False         # True = drop fake items we labelled factcheck / genuine / notnews (needs type_labels.csv)
+USE_TYPE_LABELS = True          # True = drop fake items we labelled factcheck / genuine / notnews (needs type_labels.csv)
 MODEL_NAME     = 'csebuetnlp/banglabert'
 SEEDS          = [42]            # add 43, 44 for the final paper run (about 20-25 min per seed per version on a T4)
 MAX_LEN        = 256
