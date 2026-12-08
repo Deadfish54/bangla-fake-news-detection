@@ -14,6 +14,11 @@ This single notebook replaces the earlier separate experiments. It:
 4. optionally applies our **fine-grained type labels** (`type_labels.csv`) to drop fake-labelled items that are not fake news (fact-check, appears genuine, not news);
 5. **fine-tunes BanglaBERT** (3 seeds) with a plain PyTorch loop, picks the threshold on validation only, and reports test macro-F1;
 6. runs **flip tests** on the fine-tuned model (website-signature swap, one COVID sentence).
+7. trains a **fake-type classifier** on our 300 labels (5-fold) and
+8. uses it to **predict a type for every fake article** in the dataset;
+9. runs a **zero-shot LLM comparison** (Qwen2.5-7B-Instruct, 4-bit) including the same website-swap test.
+
+Every BanglaBERT model is also scored on the authors' original test split and on their external 1,000-article set.
 
 Settings are in the next cell. `FAST_DEV_RUN = True` checks that everything runs in a few minutes.""")
 
@@ -31,7 +36,9 @@ FAST_DEV_RUN   = False          # True = small samples, a few minutes, only to c
 DATA_VERSIONS  = ['original', 'clean']   # run both: authors' splits as released, and our cleaned splits
 USE_TYPE_LABELS = True          # True = drop fake items we labelled factcheck / genuine / notnews (needs type_labels.csv)
 MODEL_NAME     = 'csebuetnlp/banglabert'
-SEEDS          = [42]            # add 43, 44 for the final paper run (about 20-25 min per seed per version on a T4)
+SEEDS          = [43, 44]        # seed 42 already done in run 1 (results in our repo); these two complete the 3-seed table
+RUN_LLM        = True            # section 9: zero-shot Qwen2.5-7B-Instruct (4-bit) comparison
+LLM_NAME       = 'Qwen/Qwen2.5-7B-Instruct'
 MAX_LEN        = 256
 EPOCHS         = 3
 LR             = 2e-5
@@ -58,6 +65,9 @@ if not glob.glob('/kaggle/input/**/train_cleaned.csv', recursive=True) and not g
         urllib.request.urlretrieve(url, f'bfn2_data/{sp}.7z')
         with py7zr.SevenZipFile(f'bfn2_data/{sp}.7z', 'r') as z: z.extractall('bfn2_data')
     print('downloaded:', glob.glob('bfn2_data/**/*.csv', recursive=True))
+if not glob.glob('**/New_Test_Dataset.csv', recursive=True) and not glob.glob('/kaggle/input/**/New_Test_Dataset.csv', recursive=True):
+    import urllib.request
+    urllib.request.urlretrieve('https://github.com/Shibu4064/IndoNLP/raw/main/New_Test_Dataset.csv', 'New_Test_Dataset.csv')
 if not glob.glob('**/type_labels.csv', recursive=True) and not glob.glob('/kaggle/input/**/type_labels.csv', recursive=True):
     import urllib.request
     urllib.request.urlretrieve('https://raw.githubusercontent.com/Deadfish54/bangla-fake-news-detection/main/bfn2_llm_fabrication/labeling/type_labels.csv', 'type_labels.csv')
@@ -210,6 +220,10 @@ def run_seed(seed, TR, VA, TE):
            'test_fakeF1': round(100 * f1_score(TE.y, (pt >= thr).astype(int)), 2)}
     return model, thr, pt, res
 
+EXT = pd.read_csv(find('New_Test_Dataset.csv'))
+EXT['h'] = EXT.Headline.map(norm); EXT['c'] = EXT.Content.map(norm); EXT['y'] = (EXT.Label == 0).astype(int)   # 0 = fake in this file
+if FAST_DEV_RUN: EXT = EXT.sample(200, random_state=0)
+print('external set:', len(EXT), 'rows,', int(EXT.y.sum()), 'fake')
 if FAST_DEV_RUN: SEEDS, EPOCHS = SEEDS[:1], 1
 results, MODELS, model = [], {}, None
 for v in DATA_VERSIONS:
@@ -217,15 +231,16 @@ for v in DATA_VERSIONS:
     for s in SEEDS:
         if model is not None: del model; torch.cuda.empty_cache()
         model, thr, pt, r = run_seed(s, TR, VA, TE); r['data'] = v; results.append(r); print(r)
+        # cross-tests: same model on the ORIGINAL test split (the paper's test) and on the authors' external 1,000-article set
+        tests = {'original test': splits('original')[2], 'external set': EXT} if v != 'original' else {'external set': EXT}
+        for tn, T0 in tests.items():
+            p0 = predict_proba(model, (T0.h + ' [SEP] ' + T0.c).tolist())
+            results.append({'seed': s, 'threshold': thr, 'data': f'{v} -> {tn}',
+                            'test_macroF1': round(100 * f1_score(T0.y, (p0 >= thr).astype(int), average='macro'), 2),
+                            'test_fakeF1': round(100 * f1_score(T0.y, (p0 >= thr).astype(int)), 2)})
+            print(results[-1])
         pd.DataFrame(results).to_csv(f'{OUT}/banglabert_results.csv', index=False)   # saved after every run
     MODELS[v] = (model.state_dict(), thr)
-    # cross-test: model trained on this version, scored on the ORIGINAL test split (same test as the paper)
-    if v != 'original':
-        _, _, TE0 = splits('original'); p0 = predict_proba(model, (TE0.h + ' [SEP] ' + TE0.c).tolist())
-        results.append({'seed': SEEDS[-1], 'threshold': thr, 'data': v + ' -> original test',
-                        'test_macroF1': round(100 * f1_score(TE0.y, (p0 >= thr).astype(int), average='macro'), 2),
-                        'test_fakeF1': round(100 * f1_score(TE0.y, (p0 >= thr).astype(int)), 2)})
-        print(results[-1])
 res = pd.DataFrame(results); res.to_csv(f'{OUT}/banglabert_results.csv', index=False)
 print(res.groupby('data').test_macroF1.agg(['mean', 'std', 'count']))""")
 
@@ -263,7 +278,7 @@ flips = pd.concat(allflips); flips.to_csv(f'{OUT}/flips.csv', index=False); flip
 
 md("""## 6 · What to run
 
-One run covers both versions (original and clean); set `USE_TYPE_LABELS=True` to add a third version with the not-really-fake items removed. On Colab the data downloads by itself. All tables are saved in `bfn2_20_out/`.""")
+Seeds 43 and 44 complete the 3-seed table (seed 42 is in our repo). One run covers both versions (original and clean); set `USE_TYPE_LABELS=True` to add a third version with the not-really-fake items removed. On Colab the data downloads by itself. All tables are saved in `bfn2_20_out/`.""")
 
 md("""## 7 · Fake-type classifier on our labels (5-fold, BanglaBERT)
 
@@ -293,6 +308,101 @@ for fold, (tr, te) in enumerate(StratifiedKFold(5, shuffle=True, random_state=0)
     print('fold', fold, 'done'); del m; torch.cuda.empty_cache()
 print(classification_report(T.yy, preds, target_names=classes, digits=3))
 pd.DataFrame({'class': classes}).to_csv(f'{OUT}/type_classes.csv', index=False)""")
+
+md("""## 8 · Label every fake article with the type classifier
+
+Train the same classifier on all labelled items, then predict a type for every unique fake-labelled article in BanFakeNews-2.0. These are **model predictions**, not hand labels: use them for the overall picture, and the 300 read labels for the exact percentages.""")
+code("""m = AutoModelForSequenceClassification.from_pretrained(MODEL_NAME, num_labels=len(classes), ignore_mismatched_sizes=True).to(dev)
+A = T.assign(y=T.yy.values)
+dl = DataLoader(DS(A), batch_size=BATCH, shuffle=True, collate_fn=collate)
+opt = torch.optim.AdamW(m.parameters(), lr=3e-5, weight_decay=0.01)
+torch.manual_seed(0)
+for ep in range(5):
+    m.train()
+    for b in dl:
+        b = {k: v.to(dev) for k, v in b.items()}; y = b.pop('labels')
+        loss = torch.nn.functional.cross_entropy(m(**b).logits.float(), y)
+        opt.zero_grad(); loss.backward(); opt.step()
+m.eval()
+F = raw[(raw.y == 1) & (raw.c.str.len() > 50)].drop_duplicates('key_simple').reset_index(drop=True)
+if FAST_DEV_RUN: F = F.sample(300, random_state=0).reset_index(drop=True)
+probs = []
+with torch.no_grad():
+    texts = (F.h + ' [SEP] ' + F.c).tolist()
+    for i in range(0, len(texts), 64):
+        enc = tok(texts[i:i+64], truncation=True, max_length=MAX_LEN, padding=True, return_tensors='pt').to(dev)
+        with torch.autocast(dev, enabled=(dev == 'cuda')):
+            probs.append(torch.softmax(m(**enc).logits.float(), -1).cpu().numpy())
+probs = np.concatenate(probs)
+F['pred_type'] = [classes[i] for i in probs.argmax(1)]
+for i, c in enumerate(classes): F[f'p_{c}'] = probs[:, i].round(3)
+F['labelled_by_hand'] = F.key_simple.isin(set(T.key_simple))
+F[['split', 'Label', 'Headline', 'pred_type', 'labelled_by_hand'] + [f'p_{c}' for c in classes]].to_csv(f'{OUT}/type_predictions_all_fake.csv', index=False)
+share = pd.crosstab(F.Label, F.pred_type, margins=True, normalize='index').mul(100).round(1)
+print('unique fake articles:', len(F)); print(share)
+share.to_csv(f'{OUT}/type_predictions_share.csv')
+del m; torch.cuda.empty_cache()""")
+
+md("""## 9 · Zero-shot LLM comparison (Qwen2.5-7B-Instruct, 4-bit)
+
+No training. The LLM reads each article and answers FAKE or REAL; we score P(FAKE) from its next-token probabilities.
+Three tests: (a) 1,000 clean test articles (500 fake, 500 real), (b) the 300 typed articles: how often each type is called fake,
+(c) the website swap: real articles the LLM calls real, given a fake article's first/last 60 characters. Does the LLM fall for the shortcut like BanglaBERT?""")
+code("""if RUN_LLM:
+    import subprocess; subprocess.run('pip -q install -U bitsandbytes accelerate', shell=True)
+    from transformers import AutoModelForCausalLM, BitsAndBytesConfig
+    if 'model' in globals(): del model
+    torch.cuda.empty_cache()
+    ltok = AutoTokenizer.from_pretrained(LLM_NAME); ltok.padding_side = 'left'
+    llm = AutoModelForCausalLM.from_pretrained(LLM_NAME, device_map='auto',
+            quantization_config=BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_compute_dtype=torch.float16, bnb_4bit_quant_type='nf4'))
+    llm.eval()
+    FAKE_ID = ltok.encode('FAKE', add_special_tokens=False)[0]; REAL_ID = ltok.encode('REAL', add_special_tokens=False)[0]
+
+    def prompt(h, c):
+        msg = [{'role': 'system', 'content': 'You are a careful fact-checker for Bangla news.'},
+               {'role': 'user', 'content': 'Is the following Bangla news article fake news or real news? '
+                'Answer with exactly one word: FAKE or REAL.\\n\\nHeadline: ' + h + '\\nArticle: ' + c[:1000]}]
+        return ltok.apply_chat_template(msg, tokenize=False, add_generation_prompt=True)
+
+    @torch.no_grad()
+    def llm_pfake(h_list, c_list, bs=4):
+        out = []
+        for i in range(0, len(h_list), bs):
+            enc = ltok([prompt(h, c) for h, c in zip(h_list[i:i+bs], c_list[i:i+bs])], return_tensors='pt', padding=True).to(llm.device)
+            lg = llm(**enc).logits[:, -1, :].float()
+            out.append(torch.softmax(lg[:, [FAKE_ID, REAL_ID]], -1)[:, 0].cpu().numpy())
+        return np.concatenate(out)
+
+    t0 = time.time(); n = 50 if FAST_DEV_RUN else 500
+    TE = splits('clean')[2]
+    S = pd.concat([TE[TE.y == 1].sample(min(n, (TE.y == 1).sum()), random_state=0), TE[TE.y == 0].sample(n, random_state=0)])
+    S['p'] = llm_pfake(S.h.tolist(), S.c.tolist())
+    llm_rows = [{'test': 'clean test, 1,000 balanced', 'threshold': 0.5,
+                 'macroF1': round(100 * f1_score(S.y, (S.p >= 0.5).astype(int), average='macro'), 1),
+                 'fakeF1': round(100 * f1_score(S.y, (S.p >= 0.5).astype(int)), 1), 'n': len(S)}]
+    tb = best_threshold(S.y.values, S.p.values)
+    llm_rows.append({'test': 'clean test, best threshold (optimistic)', 'threshold': tb,
+                     'macroF1': round(100 * f1_score(S.y, (S.p >= tb).astype(int), average='macro'), 1),
+                     'fakeF1': round(100 * f1_score(S.y, (S.p >= tb).astype(int)), 1), 'n': len(S)})
+    print(llm_rows, f'{time.time()-t0:.0f}s')
+    # (b) typed articles
+    TT = T.copy(); TT['p'] = llm_pfake(TT.h.tolist(), TT.c.tolist())
+    by_type = TT.groupby('type').p.agg(called_fake_pct=lambda x: round(100 * (x >= 0.5).mean(), 1), n='size')
+    print(by_type); by_type.to_csv(f'{OUT}/llm_by_type.csv')
+    # (c) website swap on real articles the LLM calls real
+    rl = S[(S.y == 0) & (S.p < 0.5)].reset_index(drop=True); fk = S[S.y == 1].reset_index(drop=True)
+    if len(rl) > 300: rl = rl.sample(300, random_state=0).reset_index(drop=True)
+    def swapc(target, donor):
+        d = donor.sample(len(target), replace=True, random_state=1).reset_index(drop=True)
+        return (d.c.str[:K] + target.c.str[K:-K] + d.c.str[-K:]).tolist()
+    for name, donor in [('real gets a fake article start/end', fk), ('control: real gets another real start/end', rl)]:
+        p = llm_pfake(rl.h.tolist(), swapc(rl, donor))
+        llm_rows.append({'test': 'flip: ' + name, 'threshold': 0.5, 'macroF1': None, 'fakeF1': None,
+                         'flip_%': round(100 * (p >= 0.5).mean(), 2), 'n': len(rl)})
+    llm_res = pd.DataFrame(llm_rows); llm_res.to_csv(f'{OUT}/llm_zero_shot.csv', index=False)
+    S[['split', 'Label', 'y', 'p']].to_csv(f'{OUT}/llm_clean_test_scores.csv', index=False)
+    print(llm_res, f'total {time.time()-t0:.0f}s')""")
 
 nb['cells'] = C
 nb.metadata['kernelspec'] = {'name': 'python3', 'display_name': 'Python 3', 'language': 'python'}
