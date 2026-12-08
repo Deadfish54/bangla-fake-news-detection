@@ -1,0 +1,21 @@
+setting,class,precision,recall,f1,support
+gold only,satire,0.931,0.85,0.889,127.0
+gold only,clickbait,0.0,0.0,0.0,6.0
+gold only,misleading,0.556,0.476,0.513,21.0
+gold only,fabricated,0.0,0.0,0.0,4.0
+gold only,factcheck,0.0,0.0,0.0,11.0
+gold only,genuine,0.648,0.907,0.756,118.0
+gold only,notnews,0.0,0.0,0.0,12.0
+gold only,macro avg,0.305,0.319,0.308,299.0
+gold only,3-group macro F1,,,0.72,
+gold only,7-type accuracy,,,0.753,
+gold + borrowed,satire,0.906,0.992,0.947,127.0
+gold + borrowed,clickbait,0.1,0.333,0.154,6.0
+gold + borrowed,misleading,0.488,1.0,0.656,21.0
+gold + borrowed,fabricated,0.0,0.0,0.0,4.0
+gold + borrowed,factcheck,0.0,0.0,0.0,11.0
+gold + borrowed,genuine,0.876,0.72,0.791,118.0
+gold + borrowed,notnews,0.0,0.0,0.0,12.0
+gold + borrowed,macro avg,0.339,0.435,0.364,299.0
+gold + borrowed,3-group macro F1,,,0.771,
+gold + borrowed,7-type accuracy,,,0.783,

@@ -1,0 +1,5 @@
+pred_type,pred_type,percent
+satire,4090,39.0
+genuine,4059,38.7
+misleading,1762,16.8
+clickbait,588,5.6
