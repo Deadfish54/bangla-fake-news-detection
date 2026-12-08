@@ -2,10 +2,10 @@ label,count (of 300),weighted %,95% low,95% high
 satire,127,36.9,31.1,42.6
 clickbait,6,2.3,0.3,4.3
 misleading,21,6.4,3.5,9.2
-fabricated,3,1.7,-0.2,3.6
+fabricated,4,2.2,0.1,4.4
 factcheck,11,3.6,1.4,5.9
-genuine,119,44.3,38.1,50.5
+genuine,118,43.7,37.5,49.9
 notnews,12,4.6,1.8,7.4
 unsure,1,0.3,-0.2,0.7
-NOT really fake (factcheck+genuine+notnews),142,52.5,46.4,58.6
-real fake news (satire..fabricated),157,47.2,41.1,53.4
+NOT really fake (factcheck+genuine+notnews),141,52.0,45.8,58.1
+real fake news (satire..fabricated),158,47.8,41.6,53.9
