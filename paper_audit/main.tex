@@ -1,0 +1,301 @@
+% =====================================================================
+% Auditing BanFakeNews-2.0 -- DRAFT v2 (8 Dec 2026)
+% IEEE conference template (IEEEtran is built into Overleaf).
+% \TODO{...} marks things the authors must still check or fill in.
+% =====================================================================
+\documentclass[conference]{IEEEtran}
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+\usetikzlibrary{positioning,arrows.meta}
+\tikzset{
+  box/.style={draw, rounded corners=2pt, align=center, font=\scriptsize, minimum height=7mm, inner sep=2pt, text width=21mm},
+  arr/.style={-{Stealth[length=1.6mm]}, thick}
+}
+\newcommand{\TODO}[1]{\textcolor{red}{[TODO: #1]}}
+
+\begin{document}
+
+\title{Half of the Fake News Is Not Fake: Auditing and\\Re-labelling the BanFakeNews-2.0 Dataset}
+
+\author{\IEEEauthorblockN{Mahbubul Alam}
+\IEEEauthorblockA{\textit{Dept. of Computer Science and Engineering} \\
+\textit{East Delta University}\\
+Chattogram, Bangladesh \\
+223011012@eastdelta.edu.bd}
+\and
+\IEEEauthorblockN{Joy Das}
+\IEEEauthorblockA{\textit{Dept. of Computer Science and Engineering} \\
+\textit{East Delta University}\\
+Chattogram, Bangladesh \\
+232010412@eastdelta.edu.bd}
+\and
+\IEEEauthorblockN{Arpita Majumder}
+\IEEEauthorblockA{\textit{Dept. of Computer Science and Engineering} \\
+\textit{East Delta University}\\
+Chattogram, Bangladesh \\
+232010712@eastdelta.edu.bd}
+}
+
+\maketitle
+
+\begin{abstract}
+BanFakeNews-2.0 is a large Bangla dataset for fake news detection, and models trained on it report macro-F1 scores close to 90. The dataset only says whether an article is fake or real. We look inside its fake class. First, we audit the data and find 1,795 texts that appear with both labels and about 700 test and validation articles that also appear in training. Second, we label a stratified random sample of 300 fake articles into eight types. About 52\% of the fake class is not fake news at all (mostly real news), 37\% is satire, and only about 11\% is deceptive fake news. Third, we show that fine-tuned models depend on the website text at the start and end of each article: changing only these 120 characters makes BanglaBERT call about 40\% of real articles fake. A zero-shot LLM does not use this shortcut, but it is much less accurate. Fourth, with a careful fine-tuning setup BanglaBERT reaches 88.9 macro-F1 on the original split (81 reported before), and 89.5 when trained on our cleaned data. Finally, we train a type classifier that separates satire, mislabeled real news and deceptive fakes with 87\% accuracy. We release the cleaned splits, the type labels and our code.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Bangla, fake news detection, dataset audit, label noise, shortcut learning, satire, BanglaBERT
+\end{IEEEkeywords}
+
+% ---------------------------------------------------------------------
+\section{Introduction}
+Fake news detection needs good data. For Bangla, the main resources are BanFakeNews~\cite{hossain2020banfakenews} and its larger version BanFakeNews-2.0~\cite{shibu2025scarcity}. BanFakeNews-2.0 has about 60K articles and labels each one as fake or authentic. Models trained on it look strong: the best model in the original paper, a QLoRA-tuned BLOOM, reaches 89 macro-F1~\cite{shibu2025scarcity}.
+
+A high score is only useful if the labels are right and the model learns the right thing. In English, earlier work found that fake news datasets often contain hidden clues, such as the website an article came from, that let models score well without checking any facts~\cite{zhou2021hidden}. This is a case of shortcut learning~\cite{geirhos2020shortcut}. No one has checked BanFakeNews-2.0 in this way.
+
+In this paper we open the ``fake'' box of BanFakeNews-2.0 and check what is inside. Our contributions are:
+\begin{itemize}
+\item \textbf{A data audit.} We find texts with contradictory labels, articles shared between training and test splits, and an external test set built from the same sources as the training fakes. We release cleaned splits.
+\item \textbf{Fine-grained labels for the fake class.} We label 300 fake articles into eight types and check the labels in two ways. About half of the fake class is not fake news, and only about one in nine articles is deceptive fake news.
+\item \textbf{Evidence of shortcut learning.} Simple probes and a swap test show that models rely heavily on the website text at the edges of each article. A zero-shot LLM does not, but it is less accurate.
+\item \textbf{A stronger baseline and a type classifier.} Fine-tuned BanglaBERT reaches 88.9 macro-F1 on the original split and 89.5 on cleaned data. A BanglaBERT type classifier separates satire, mislabeled real news and deceptive fakes with 87\% accuracy.
+\end{itemize}
+
+% ---------------------------------------------------------------------
+\section{Related Work}
+\textbf{Bangla fake news data.} Hossain et al.~\cite{hossain2020banfakenews} released BanFakeNews with about 50K articles; its small labelled fake set marks each fake as misleading, clickbait or satire. Shibu et al.~\cite{shibu2025scarcity} extended it to BanFakeNews-2.0 by adding new fake articles, mainly collected from fact-checking platforms, and reported SVM, BERT-family and QLoRA LLM results. BanFakeNews-2.0 keeps only the fake/authentic label. BanglaBait~\cite{mahtab2023banglabait} is a separate Bangla clickbait dataset of 15,056 articles labelled by three linguists.
+
+\textbf{Dataset biases and shortcuts.} Models often learn easy surface clues instead of the intended task~\cite{geirhos2020shortcut}; in natural language inference, such clues were found in the annotations themselves~\cite{gururangan2018annotation}. For news, Zhou et al.~\cite{zhou2021hidden} showed that site and date clues inflate the scores of unreliable-news classifiers. Entity bias~\cite{zhu2022endef} and writing style~\cite{schuster2020limitations,wu2024sheepdog} are other known shortcuts. LLMs have also been studied as advisors for fake news detectors~\cite{hu2024badactor}. Most of this work is in English or Chinese; we bring the same questions to Bangla.
+
+% ---------------------------------------------------------------------
+\section{Data Audit}
+\subsection{The dataset}
+We use the train, validation and test files released by the BanFakeNews-2.0 authors (42,380 / 9,082 / 9,082 articles). Of the 60,544 articles, 48,678 are authentic and 11,866 are fake. The fake class carries three sub-codes (0, 1, 2; 2,182 / 3,017 / 6,667 articles) that the paper does not describe.
+
+\subsection{What we found}
+We give each article a key based on its whitespace-normalised text and compare keys across labels and splits (Table~\ref{tab:audit}).
+
+\begin{table}[t]
+\centering
+\caption{Problems found in the released splits.}
+\label{tab:audit}
+\begin{tabular}{lr}
+\toprule
+Problem & Size \\
+\midrule
+Same text with both labels & 1,795 texts (3,598 rows)\\
+Validation articles also in training & 700 \\
+Test articles also in training & 681 \\
+External-set fakes that are fact-check pages & 460 of 1,000 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Texts with both labels teach the model two opposite answers. Articles shared between training and test make the test easier than it should be. The authors' external test set (460 fake, 540 real) takes its fake items from the same fact-checking sources as the training fakes; a simple keyword rule already reaches 82.3 macro-F1 on it, compared with 67 for the best model in~\cite{shibu2025scarcity}. \TODO{state the keyword list used for the 82.3 rule.}
+
+\subsection{Cleaned splits}
+We remove every text that appears with both labels and keep each remaining text only in its earliest split (train, then validation, then test). This gives 39,056 / 8,200 / 8,159 articles, with 6,315 / 1,201 / 1,187 fakes.
+
+% ---------------------------------------------------------------------
+\section{Fine-Grained Labels for the Fake Class}
+\subsection{Label scheme}
+We define eight categories and apply them in a fixed order (the first that fits is used): \emph{not news} (ads, tips, horoscopes), \emph{fact-check} (an article that exposes a false claim), \emph{satire} (parody meant to be read as a joke), \emph{clickbait} (the headline promises what the body does not deliver), \emph{misleading} (a real event with a key fact twisted), \emph{fabricated} (the event or quotes are made up), \emph{genuine} (a normal, true report) and \emph{unsure}. News about a crime that involves fakes (for example, an arrest for selling fake products) counts as genuine. A parody byline such as the joke on ``reporter'' used by Bangla satire sites means satire. We also mark articles that are machine-translated foreign news.
+
+\subsection{Sample and procedure}
+We draw a stratified random sample of 300 fake articles, 100 from each sub-code, and weight results back to the sub-code sizes. Each article was labelled by an AI annotator (Claude, Anthropic) that followed a written guide with definitions and worked examples taken from outside the sample. We disclose this openly and check the labels in two ways:
+\begin{itemize}
+\item \textbf{Stability.} 60 articles were labelled a second time without seeing the first labels. The two passes agree on 91.7\% of items (Cohen's $\kappa$ = 0.87 for eight labels, 0.83 for fake vs.\ not fake).
+\item \textbf{Source check.} One author checked 40 random labels against outside sources (fact-checking sites and news archives). 39 of 40 held (97.5\%); one article was corrected from genuine to fabricated.
+\end{itemize}
+
+\subsection{What is inside the fake class}
+Table~\ref{tab:types} shows the result. The largest group is \emph{genuine} news. Together with fact-checks and non-news items, 52.0\% (95\% CI 45.8--58.1) of the fake class is not fake news. Satire is 36.9\%. Only misleading, clickbait and fabricated articles, about 11\%, are deceptive fake news. Sub-code 0 is mostly satire (66 of 100), while sub-code 2, the largest, is mostly genuine news (50 of 100). Of the 42 sampled articles that also appear with an authentic label, 40 were judged genuine. 45 of the 300 articles are machine-translated foreign news.
+
+\begin{table}[t]
+\centering
+\caption{Types in the fake class (300-article sample, weighted to the whole fake class).}
+\label{tab:types}
+\begin{tabular}{llrr}
+\toprule
+Type (3) & Category (8) & $n$ & Share (\%) [95\% CI] \\
+\midrule
+Mislabeled & Genuine & 118 & 43.7 [37.5, 49.9]\\
+non-fake & Not news & 12 & 4.6 [1.8, 7.4]\\
+ & Fact-check & 11 & 3.6 [1.4, 5.9]\\
+\midrule
+Satire & Satire & 127 & 36.9 [31.1, 42.6]\\
+\midrule
+Deceptive & Misleading & 21 & 6.4 [3.5, 9.2]\\
+fake & Clickbait & 6 & 2.3 [0.3, 4.3]\\
+ & Fabricated & 4 & 2.2 [0.1, 4.4]\\
+\midrule
+-- & Unsure & 1 & 0.3\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+For modelling we merge the eight categories into three types (Table~\ref{tab:types}, first column), because some categories have only four to twelve examples.
+
+% ---------------------------------------------------------------------
+\section{Experimental Setup}
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[node distance=3mm]
+\node[box, fill=blue!8] (d) {BanFakeNews-2.0\\released splits};
+\node[box, fill=orange!12, right=of d] (a) {Audit +\\cleaning};
+\node[box, fill=orange!12, right=of a] (l) {300-article\\type labels};
+\node[box, fill=green!10, below=of d] (m1) {BanglaBERT\\fake vs.\ real};
+\node[box, fill=green!10, right=of m1] (m2) {Shortcut probes\\+ swap test};
+\node[box, fill=green!10, right=of m2] (m3) {Type classifier\\(3 / 7 types)};
+\draw[arr] (d) -- (a); \draw[arr] (a) -- (l);
+\draw[arr] (a.south) -- ++(0,-1.5mm) -| (m1.north);
+\draw[arr] (m1) -- (m2); \draw[arr] (l) -- (m3);
+\end{tikzpicture}
+\caption{Overview of the study.}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection{Data versions}
+We train on three versions (Fig.~\ref{fig:pipeline}): \emph{original} (the released splits), \emph{clean} (Section III-C) and \emph{clean-typed} (clean, minus about 100 fake-labelled articles that our labels mark as genuine, fact-check or not news). Every model is also scored on the original test split, so that results can be compared with~\cite{shibu2025scarcity}.
+
+\subsection{Models}
+\textbf{BanglaBERT}~\cite{bhattacharjee2022banglabert} is fine-tuned on headline and content joined by a separator, with a maximum of 256 tokens, AdamW (learning rate $2\times10^{-5}$, batch 16, 3 epochs, 10\% warm-up), class-weighted cross-entropy and mixed precision. We keep the epoch with the best validation macro-F1 and choose the decision threshold on the validation set; the test set is used once. We run three seeds (42, 43, 44).
+
+\textbf{Probes.} TF-IDF features with logistic regression, trained on different parts of each article: full text, headline only, only the first and last 60 characters, the body without them, and six surface statistics.
+
+\textbf{Zero-shot LLM.} Qwen2.5-7B-Instruct~\cite{qwen2025qwen25} in 4-bit precision reads the headline and the first 1,000 characters and is asked to answer FAKE or REAL. We use the probability of the first answer token as its score.
+
+\textbf{Type classifier.} BanglaBERT with a 3-way or 7-way head, evaluated with 5-fold cross-validation on our labelled articles. In a second setting we add borrowed training data: 881 satire and 64 clickbait articles from the labelled fake set of BanFakeNews~\cite{hossain2020banfakenews}, and 1,500 clickbait and 1,500 non-clickbait articles from BanglaBait~\cite{mahtab2023banglabait}. Borrowed articles that match one of our labelled articles are removed (36), and borrowed data is used only for training.
+
+\subsection{Swap test}
+For real test articles that the model classifies correctly, we replace the first and last 60 characters with those of a random fake test article and count how many become ``fake''. As a control, we swap in the edges of another real article. The gap between the two numbers measures how much the model relies on the edges. We run the same test in the other direction for fake articles.
+
+% ---------------------------------------------------------------------
+\section{Results}
+\subsection{Fake vs.\ real detection}
+Table~\ref{tab:binary} compares our BanglaBERT with the results reported in~\cite{shibu2025scarcity} on the same test split. With the same model and data, our setup scores 88.9 against the reported 81, and it is close to the best reported model (BLOOM-560M, 89). Training on cleaned data gives a small gain that appears in every seed (89.5). The original paper does not list all its training settings, so we do not claim to know the exact reason for the gap. On the clean test split the scores are about 93, but that is a different test set and should not be compared with the numbers above.
+
+\begin{table}[t]
+\centering
+\caption{Macro-F1 on the original BanFakeNews-2.0 test split.}
+\label{tab:binary}
+\begin{tabular}{lcccc}
+\toprule
+Model / training data & s42 & s43 & s44 & Mean \\
+\midrule
+\multicolumn{5}{l}{\textit{Reported in~\cite{shibu2025scarcity}}}\\
+\quad BanglaBERT & & & & 81\\
+\quad SagorBERT / m-BERT & & & & 87\\
+\quad BLOOM-560M (QLoRA) & & & & 89\\
+\midrule
+\multicolumn{5}{l}{\textit{Ours, BanglaBERT}}\\
+\quad Original & 88.94 & 88.87 & 88.95 & \textbf{88.9}\\
+\quad Clean & 89.49 & 89.49 & 89.38 & \textbf{89.5}\\
+\quad Clean-typed & 89.54 & 89.46 & 89.11 & \textbf{89.4}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Shortcut probes}
+Table~\ref{tab:probes} shows the TF-IDF probes. A model that sees only the first and last 60 characters scores 80.7, almost as high as the full text (82.3). Six surface statistics alone reach 75.7. Most of the signal is available without reading the story.
+
+\begin{table}[t]
+\centering
+\caption{TF-IDF probes (macro-F1, original and clean test splits).}
+\label{tab:probes}
+\begin{tabular}{lcc}
+\toprule
+Input & Original & Clean\\
+\midrule
+Headline + full content & 82.3 & 87.2\\
+Body without first/last 60 chars & 80.2 & 84.6\\
+Only first + last 60 chars & 80.7 & 83.9\\
+Headline only & 70.5 & 71.4\\
+Six surface statistics & 75.7 & 79.2\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Swap test}
+Table~\ref{tab:swap} gives the swap test for BanglaBERT (seeds 42 and 44) and for Qwen. Fake edges turn 38--46\% of correctly classified real articles into ``fake'', while edges from other real articles change only 1--2\%. In the other direction, real edges turn 7--13\% of fake articles into ``real''. Training on cleaned data lowers the effect slightly on average (from 42.1\% to 37.9\% and 34.1\%), but the change is not consistent across seeds, so cleaning does not remove the shortcut. Adding a COVID-19 sentence to real articles changes BanglaBERT's decision in at most 1.4\% of cases, so topic words matter much less than the website edges for this model.
+
+\begin{table}[t]
+\centering
+\caption{Real articles turned ``fake'' by swapping the first and last 60 characters (\%). Control: edges from another real article.}
+\label{tab:swap}
+\begin{tabular}{lccc}
+\toprule
+Model (training data) & s42 & s44 & Control\\
+\midrule
+BanglaBERT (original) & 45.7 & 38.5 & 2.1 / 1.5\\
+BanglaBERT (clean) & 36.2 & 39.7 & 0.9 / 1.6\\
+BanglaBERT (clean-typed) & 31.8 & 36.4 & 0.8 / 1.5\\
+\midrule
+Qwen2.5-7B (zero-shot) & \multicolumn{2}{c}{11.0} & 11.3\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{External test set}
+On the authors' external set, our BanglaBERT scores 96--98 macro-F1 for every training version, far above the 67 reported for BLOOM~\cite{shibu2025scarcity}. Because a keyword rule already reaches 82.3 and the fake items come from the same fact-checking sources as the training fakes, we read this as further evidence of source shortcuts, not as better fake news detection.
+
+\subsection{Zero-shot LLM}
+Qwen2.5-7B reaches 64.7 macro-F1 on a balanced sample of 1,000 clean test articles (68.9 with the best threshold chosen on that sample, an optimistic upper bound). In the swap test, fake edges change its answer no more than the control does (11.0\% vs.\ 11.3\%). The LLM does not use the website shortcut, but it is far less accurate than the fine-tuned model. Qwen also gives independent support to our labels: it calls only 11.9\% of the articles we labelled genuine ``fake'', compared with 61.4\% of satire, 66.7\% of misleading and 66.7\% of clickbait articles.
+
+\subsection{Type classification}
+Table~\ref{tab:typecls} shows the 3-type classifier. Trained only on our BanFakeNews-2.0 labels, it reaches 87.0\% accuracy and 0.78 macro-F1. Satire (F1 0.94) and mislabeled non-fake articles (0.87) are recognised well; deceptive fakes, with only 31 examples, are harder (0.55). Borrowed data raises deceptive-fake F1 to 0.57 but lowers the mislabeled class, so overall macro-F1 stays about the same.
+
+\begin{table}[t]
+\centering
+\caption{3-type classifier, 5-fold cross-validation on our labels (F1).}
+\label{tab:typecls}
+\begin{tabular}{lcc}
+\toprule
+Type & BFN-2.0 labels only & + borrowed data\\
+\midrule
+Satire & 0.94 & 0.95\\
+Mislabeled non-fake & 0.87 & 0.79\\
+Deceptive fake & 0.55 & 0.57\\
+\midrule
+Macro-F1 & 0.78 & 0.77\\
+Accuracy & 87.0\% & 82.6\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+With seven types, borrowed data raises accuracy from 75.3\% to 78.3\% and improves satire (0.89 $\rightarrow$ 0.95), genuine (0.76 $\rightarrow$ 0.79), misleading (0.51 $\rightarrow$ 0.66) and clickbait (0.00 $\rightarrow$ 0.15). Fabricated, fact-check and not-news articles are not learned (F1 0) because they have only 4--12 examples and no public Bangla data to borrow. On data never used in training, the 7-type model finds clickbait in the BanglaBait test set (3,009 articles; clickbait F1 0.64, accuracy 73.5\%) and reaches 88.2\% accuracy on held-out BanFakeNews fakes (satire F1 0.94).
+
+Applied to all 10,499 unique fake articles, the 7-type model predicts 39.0\% satire, 38.7\% genuine, 16.8\% misleading and 5.6\% clickbait. These are model predictions, not checked labels, but they agree with the sample estimate that satire and genuine news make up most of the fake class.
+
+% ---------------------------------------------------------------------
+\section{Discussion}
+Our results change how BanFakeNews-2.0 scores should be read. A model that reaches 89 macro-F1 is mostly separating satire sites and fact-checking pages from mainstream news outlets, and much of that separation comes from the text at the edges of the article. Only about one in nine fake-labelled articles is the kind of deceptive news that a fake news detector is meant to catch.
+
+This also explains two results in the original paper~\cite{shibu2025scarcity}: low fake-class recall for all models, and a large drop on the external set. Many ``fake'' articles look exactly like real news because they \emph{are} real news.
+
+Cleaning helps a little and should be the default. It does not fix the shortcut, because satire and fact-check sites still have their own typical openings and endings. Fine-grained types make the dataset more useful: satire detection, clickbait detection and misinformation detection are different tasks and should be measured separately.
+
+\subsection{Limitations}
+The type labels come from an AI annotator with a stability check and a source-verified spot check, not from several independent human annotators. The sample has 300 articles, so the main shares have a margin of about $\pm$6 points. The deceptive-fake type is small, so its scores are the least stable. Labels for all 10,499 articles are model predictions. The zero-shot LLM was tested on one model and one prompt. \TODO{add a second human annotator for at least 100 items if time allows.}
+
+% ---------------------------------------------------------------------
+\section{Conclusion}
+We audited BanFakeNews-2.0 and labelled its fake class at a fine-grained level. About half of the fake class is not fake news, more than a third is satire, and only about 11\% is deceptive. Fine-tuned models depend strongly on website text at the edges of articles, while a zero-shot LLM avoids this shortcut but is less accurate. A carefully fine-tuned BanglaBERT reaches 88.9 macro-F1 on the original split and 89.5 on cleaned data, and a type classifier separates satire, mislabeled real news and deceptive fakes with 87\% accuracy. We hope the cleaned splits and type labels help future Bangla work measure real misinformation detection rather than source recognition. Future work includes more human-checked labels for rare types and evidence-based verification with retrieval.
+
+\section*{Data and Code Availability}
+Cleaned splits, type labels and notebooks: \url{https://github.com/Deadfish54/bangla-fake-news-detection}.
+
+\section*{Use of AI Tools}
+An AI assistant (Claude, Anthropic) was used as the annotator for the 300-article type labels, under the checks described in Section IV-B, and to help write code. All results were produced by the code in our repository. \TODO{check the venue's AI-use policy and adjust this statement.}
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}
