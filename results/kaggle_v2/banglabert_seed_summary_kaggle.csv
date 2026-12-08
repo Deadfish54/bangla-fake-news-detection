@@ -1,0 +1,9 @@
+data,mean,std,count
+clean,93.220,0.325,2
+clean -> external set,98.085,0.431,2
+clean -> original test,89.470,0.297,2
+clean_typed,93.420,0.042,2
+clean_typed -> external set,97.740,0.354,2
+clean_typed -> original test,89.600,0.028,2
+original,88.435,0.262,2
+original -> external set,96.165,1.308,2

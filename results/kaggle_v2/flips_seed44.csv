@@ -1,0 +1,19 @@
+data,test,flip_%,n
+original,fake gets a real article start/end,12.63,1259
+original,control: fake gets another fake start/end,0.95,1259
+original,real gets a fake article start/end,38.50,2000
+original,control: real gets another real start/end,1.45,2000
+original,real + one COVID sentence,0.10,2000
+original,real + same sentence about floods,0.10,2000
+clean,fake gets a real article start/end,9.04,973
+clean,control: fake gets another fake start/end,0.82,973
+clean,real gets a fake article start/end,39.70,2000
+clean,control: real gets another real start/end,1.55,2000
+clean,real + one COVID sentence,1.40,2000
+clean,real + same sentence about floods,0.20,2000
+clean_typed,fake gets a real article start/end,11.18,948
+clean_typed,control: fake gets another fake start/end,1.37,948
+clean_typed,real gets a fake article start/end,36.40,2000
+clean_typed,control: real gets another real start/end,1.45,2000
+clean_typed,real + one COVID sentence,0.80,2000
+clean_typed,real + same sentence about floods,0.20,2000

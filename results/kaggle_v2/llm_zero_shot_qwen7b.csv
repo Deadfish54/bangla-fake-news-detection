@@ -1,0 +1,5 @@
+test,threshold,macroF1,fakeF1,flip_%,n
+"clean test, 1,000 balanced",0.50,64.7,54.2,,1000
+"clean test, best threshold (optimistic)",0.05,68.9,61.5,,1000
+flip: real gets a fake article start/end,0.50,,,11.00,300
+flip: control: real gets another real start/end,0.50,,,11.33,300
