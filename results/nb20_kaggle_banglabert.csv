@@ -1,0 +1,6 @@
+data,test_set,seed,threshold,macroF1,fakeF1
+original,original test,42,0.81,88.94,81.67
+clean,clean test,42,0.63,93.51,88.74
+clean,original test,42,0.63,89.49,82.57
+clean_typed,clean test,42,0.95,93.27,88.32
+clean_typed,original test,42,0.95,89.54,82.71

@@ -1,0 +1,6 @@
+class,precision,recall,f1,support
+not_fake,0.818,0.915,0.864,142
+other_fake,0.600,0.400,0.480,30
+satire,0.967,0.913,0.939,127
+accuracy,,,0.863,299
+macro avg,0.795,0.743,0.761,299
