@@ -116,7 +116,7 @@ We draw a stratified random sample of 300 fake articles, 100 from each sub-code,
 \end{itemize}
 
 \subsection{What is inside the fake class}
-Table~\ref{tab:types} shows the result. The largest group is \emph{genuine} news. Together with fact-checks and non-news items, 52.0\% (95\% CI 45.8--58.1) of the fake class is not fake news. Satire is 36.9\%. Only misleading, clickbait and fabricated articles, about 11\%, are deceptive fake news. Sub-code 0 is mostly satire (66 of 100), while sub-code 2, the largest, is mostly genuine news (50 of 100). Of the 42 sampled articles that also appear with an authentic label, 40 were judged genuine. 45 of the 300 articles are machine-translated foreign news.
+Table~\ref{tab:types} and Fig.~\ref{fig:composition} show the result. The largest group is \emph{genuine} news. Together with fact-checks and non-news items, 52.0\% (95\% CI 45.8--58.1) of the fake class is not fake news. Satire is 36.9\%. Only misleading, clickbait and fabricated articles, about 11\%, are deceptive fake news. Sub-code 0 is mostly satire (66 of 100), while sub-code 2, the largest, is mostly genuine news (50 of 100). Of the 42 sampled articles that also appear with an authentic label, 40 were judged genuine. 45 of the 300 articles are machine-translated foreign news.
 
 \begin{table}[t]
 \centering
@@ -142,6 +142,13 @@ fake & Clickbait & 6 & 2.3 [0.3, 4.3]\\
 \end{table}
 
 For modelling we merge the eight categories into three types (Table~\ref{tab:types}, first column), because some categories have only four to twelve examples.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig1_fake_class_composition.png}
+\caption{What the fake class of BanFakeNews-2.0 contains (300-article sample, weighted to the whole fake class; raw counts in brackets). Colours show the three types used for modelling.}
+\label{fig:composition}
+\end{figure}
 
 % ---------------------------------------------------------------------
 \section{Experimental Setup}
@@ -180,7 +187,14 @@ For real test articles that the model classifies correctly, we replace the first
 % ---------------------------------------------------------------------
 \section{Results}
 \subsection{Fake vs.\ real detection}
-Table~\ref{tab:binary} compares our BanglaBERT with the results reported in~\cite{shibu2025scarcity} on the same test split. With the same model and data, our setup scores 88.9 against the reported 81, and it is close to the best reported model (BLOOM-560M, 89). Training on cleaned data gives a small gain that appears in every seed (89.5). The original paper does not list all its training settings, so we do not claim to know the exact reason for the gap. On the clean test split the scores are about 93, but that is a different test set and should not be compared with the numbers above.
+Table~\ref{tab:binary} and Fig.~\ref{fig:binary} compare our BanglaBERT with the results reported in~\cite{shibu2025scarcity} on the same test split. With the same model and data, our setup scores 88.9 against the reported 81, and it is close to the best reported model (BLOOM-560M, 89). Training on cleaned data gives a small gain that appears in every seed (89.5). The original paper does not list all its training settings, so we do not claim to know the exact reason for the gap. On the clean test split the scores are about 93, but that is a different test set and should not be compared with the numbers above.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig2_macro_f1_vs_reported.png}
+\caption{Macro-F1 on the original test split. Dots: single seeds (42, 43, 44); bars: mean. Diamonds: scores reported in~\cite{shibu2025scarcity}, copied from that paper, not re-run.}
+\label{fig:binary}
+\end{figure}
 
 \begin{table}[t]
 \centering
@@ -204,7 +218,14 @@ Model / training data & s42 & s43 & s44 & Mean \\
 \end{table}
 
 \subsection{Shortcut probes}
-Table~\ref{tab:probes} shows the TF-IDF probes. A model that sees only the first and last 60 characters scores 80.7, almost as high as the full text (82.3). Six surface statistics alone reach 75.7. Most of the signal is available without reading the story.
+Table~\ref{tab:probes} and Fig.~\ref{fig:probes} show the TF-IDF probes. A model that sees only the first and last 60 characters scores 80.7, almost as high as the full text (82.3). Six surface statistics alone reach 75.7. Most of the signal is available without reading the story.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig5_tfidf_probes.png}
+\caption{TF-IDF probes trained on different parts of each article (macro-F1 on the original and clean test splits). ``Edges'' are the first and last 60 characters.}
+\label{fig:probes}
+\end{figure}
 
 \begin{table}[t]
 \centering
@@ -224,7 +245,14 @@ Six surface statistics & 75.7 & 79.2\\
 \end{table}
 
 \subsection{Swap test}
-Table~\ref{tab:swap} gives the swap test for BanglaBERT (seeds 42 and 44) and for Qwen. Fake edges turn 38--46\% of correctly classified real articles into ``fake'', while edges from other real articles change only 1--2\%. In the other direction, real edges turn 7--13\% of fake articles into ``real''. Training on cleaned data lowers the effect slightly on average (from 42.1\% to 37.9\% and 34.1\%), but the change is not consistent across seeds, so cleaning does not remove the shortcut. Adding a COVID-19 sentence to real articles changes BanglaBERT's decision in at most 1.4\% of cases, so topic words matter much less than the website edges for this model.
+Table~\ref{tab:swap} and Fig.~\ref{fig:swap} give the swap test for BanglaBERT (seeds 42 and 44) and for Qwen. Fake edges turn 38--46\% of correctly classified real articles into ``fake'', while edges from other real articles change only 1--2\%. In the other direction, real edges turn 7--13\% of fake articles into ``real''. Training on cleaned data lowers the effect slightly on average (from 42.1\% to 37.9\% and 34.1\%), but the change is not consistent across seeds, so cleaning does not remove the shortcut. Adding a COVID-19 sentence to real articles changes BanglaBERT's decision in at most 1.4\% of cases, so topic words matter much less than the website edges for this model.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig3_swap_test.png}
+\caption{Swap test: real articles called ``fake'' after their first and last 60 characters are replaced with those of a fake article. Dots: seeds 42 and 44. Grey band: BanglaBERT controls (0.8--2.1\%). Qwen: 1,000 clean test articles, hollow dot is its control.}
+\label{fig:swap}
+\end{figure}
 
 \begin{table}[t]
 \centering
@@ -250,7 +278,14 @@ On the authors' external set, our BanglaBERT scores 96--98 macro-F1 for every tr
 Qwen2.5-7B reaches 64.7 macro-F1 on a balanced sample of 1,000 clean test articles (68.9 with the best threshold chosen on that sample, an optimistic upper bound). In the swap test, fake edges change its answer no more than the control does (11.0\% vs.\ 11.3\%). The LLM does not use the website shortcut, but it is far less accurate than the fine-tuned model. Qwen also gives independent support to our labels: it calls only 11.9\% of the articles we labelled genuine ``fake'', compared with 61.4\% of satire, 66.7\% of misleading and 66.7\% of clickbait articles.
 
 \subsection{Type classification}
-Table~\ref{tab:typecls} shows the 3-type classifier. Trained only on our BanFakeNews-2.0 labels, it reaches 87.0\% accuracy and 0.78 macro-F1. Satire (F1 0.94) and mislabeled non-fake articles (0.87) are recognised well; deceptive fakes, with only 31 examples, are harder (0.55). Borrowed data raises deceptive-fake F1 to 0.57 but lowers the mislabeled class, so overall macro-F1 stays about the same.
+Table~\ref{tab:typecls} and Fig.~\ref{fig:typecls}a show the 3-type classifier. Trained only on our BanFakeNews-2.0 labels, it reaches 87.0\% accuracy and 0.78 macro-F1. Satire (F1 0.94) and mislabeled non-fake articles (0.87) are recognised well; deceptive fakes, with only 31 examples, are harder (0.55). Borrowed data raises deceptive-fake F1 to 0.57 but lowers the mislabeled class, so overall macro-F1 stays about the same.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig4_type_classifier_f1.png}
+\caption{Type classifier, F1 per class in 5-fold cross-validation on our labels. Grey: trained on our BanFakeNews-2.0 labels only; blue: with borrowed training data. (a) Three types. (b) Seven categories; the three rarest are never predicted correctly.}
+\label{fig:typecls}
+\end{figure*}
 
 \begin{table}[t]
 \centering
@@ -270,7 +305,7 @@ Accuracy & 87.0\% & 82.6\%\\
 \end{tabular}
 \end{table}
 
-With seven types, borrowed data raises accuracy from 75.3\% to 78.3\% and improves satire (0.89 $\rightarrow$ 0.95), genuine (0.76 $\rightarrow$ 0.79), misleading (0.51 $\rightarrow$ 0.66) and clickbait (0.00 $\rightarrow$ 0.15). Fabricated, fact-check and not-news articles are not learned (F1 0) because they have only 4--12 examples and no public Bangla data to borrow. On data never used in training, the 7-type model finds clickbait in the BanglaBait test set (3,009 articles; clickbait F1 0.64, accuracy 73.5\%) and reaches 88.2\% accuracy on held-out BanFakeNews fakes (satire F1 0.94).
+With seven types (Fig.~\ref{fig:typecls}b), borrowed data raises accuracy from 75.3\% to 78.3\% and improves satire (0.89 $\rightarrow$ 0.95), genuine (0.76 $\rightarrow$ 0.79), misleading (0.51 $\rightarrow$ 0.66) and clickbait (0.00 $\rightarrow$ 0.15). Fabricated, fact-check and not-news articles are not learned (F1 0) because they have only 4--12 examples and no public Bangla data to borrow. On data never used in training, the 7-type model finds clickbait in the BanglaBait test set (3,009 articles; clickbait F1 0.64, accuracy 73.5\%) and reaches 88.2\% accuracy on held-out BanFakeNews fakes (satire F1 0.94).
 
 Applied to all 10,499 unique fake articles, the 7-type model predicts 39.0\% satire, 38.7\% genuine, 16.8\% misleading and 5.6\% clickbait. These are model predictions, not checked labels, but they agree with the sample estimate that satire and genuine news make up most of the fake class.
 
