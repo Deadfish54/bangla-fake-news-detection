@@ -100,6 +100,15 @@ External-set fakes that are fact-check pages & 460 of 1,000 \\
 
 Texts with both labels teach the model two opposite answers. Articles shared between training and test make the test easier than it should be. The authors' external test set (460 fake, 540 real) takes its fake items from the same fact-checking sources as the training fakes; a simple keyword rule already reaches 87.3 macro-F1 on it, compared with 67 for the best model in~\cite{shibu2025scarcity}. The rule calls an article fake if its headline or content contains any of seven fact-checking words: \textit{bhuya} and \textit{bhuyo} (fake), \textit{gujob} (rumour), \textit{mithya} (false), \textit{bibhrantikor} (misleading), \textit{fact-check} and \textit{sotyota} (truth/authenticity), after Unicode normalisation.
 
+\subsection{Sources of the fake class}
+The appendix of~\cite{shibu2025scarcity} lists the websites behind the data (its Tables~5 and~6). The 22 authentic sites add up to exactly 48,678 articles, matching the authentic class. The fake list has 17 sites and only 4,400 articles, so the source of the other ${\sim}$7,500 fake articles is not stated. The fake list mixes three kinds of sites:
+\begin{itemize}
+\item \textbf{Satire and parody sites:} \textit{earki.co}, \textit{motikontho.wordpress.com}, \textit{prothom1alu.blogspot.com} and \textit{balerkontho.net}; the last two copy the names of the dailies Prothom Alo and Kaler Kantho.
+\item \textbf{Fact-checking pages:} \textit{jachai.org}, \textit{boombd.com}, and the fake-news sections of Hindustan Times Bangla and Anandabazar. These pages explain why a claim is false, so their own text is not fake news.
+\item \textbf{Mainstream newspapers:} \textit{bd-pratidin.com}, \textit{dailyinqilab.com}, \textit{bangla.dhakatribune.com} and \textit{banglainsider.com}. Bd-Pratidin also appears in the authentic list.
+\end{itemize}
+The paper's text also says the data came from ``the top 30'' news portals and ``six'' fact-checking platforms, which does not match the tables. These sources explain what we find in Section~IV: satire, fact-checks and ordinary news from mainstream outlets all end up with the fake label.
+
 \subsection{Cleaned splits}
 We remove every text that appears with both labels and keep each remaining text only in its earliest split (train, then validation, then test). This gives 39,056 / 8,200 / 8,159 articles, with 6,315 / 1,201 / 1,187 fakes.
 
@@ -170,7 +179,7 @@ For modelling we merge the eight categories into three types (Table~\ref{tab:typ
 \end{figure}
 
 \subsection{Data versions}
-We train on three versions (Fig.~\ref{fig:pipeline}): \emph{original} (the released splits), \emph{clean} (Section III-C) and \emph{clean-typed} (clean, minus about 100 fake-labelled articles that our labels mark as genuine, fact-check or not news). Every model is also scored on the original test split, so that results can be compared with~\cite{shibu2025scarcity}.
+We train on three versions (Fig.~\ref{fig:pipeline}): \emph{original} (the released splits), \emph{clean} (Section III-D) and \emph{clean-typed} (clean, minus about 100 fake-labelled articles that our labels mark as genuine, fact-check or not news). Every model is also scored on the original test split, so that results can be compared with~\cite{shibu2025scarcity}.
 
 \subsection{Models}
 \textbf{BanglaBERT}~\cite{bhattacharjee2022banglabert} is fine-tuned on headline and content joined by a separator, with a maximum of 256 tokens, AdamW (learning rate $2\times10^{-5}$, batch 16, 3 epochs, 10\% warm-up), class-weighted cross-entropy and mixed precision. We keep the epoch with the best validation macro-F1 and choose the decision threshold on the validation set; the test set is used once. We run three seeds (42, 43, 44).
@@ -313,7 +322,7 @@ Applied to all 10,499 unique fake articles, the 7-type model predicts 39.0\% sat
 \section{Discussion}
 Our results change how BanFakeNews-2.0 scores should be read. A model that reaches 89 macro-F1 is mostly separating satire sites and fact-checking pages from mainstream news outlets, and much of that separation comes from the text at the edges of the article. Only about one in nine fake-labelled articles is the kind of deceptive news that a fake news detector is meant to catch.
 
-This also explains two results in the original paper~\cite{shibu2025scarcity}: low fake-class recall for all models, and a large drop on the external set. Many ``fake'' articles look exactly like real news because they \emph{are} real news.
+This also explains two results in the original paper~\cite{shibu2025scarcity}: low fake-class recall for all models, and a large drop on the external set. Many ``fake'' articles look exactly like real news because they \emph{are} real news. The source list in~\cite{shibu2025scarcity} shows how this happened: whole websites were labelled fake, including satire sites, fact-checking pages and mainstream newspapers, instead of single articles.
 
 Cleaning helps a little and should be the default. It does not fix the shortcut, because satire and fact-check sites still have their own typical openings and endings. Fine-grained types make the dataset more useful: satire detection, clickbait detection and misinformation detection are different tasks and should be measured separately.
 
