@@ -98,7 +98,7 @@ External-set fakes that are fact-check pages & 460 of 1,000 \\
 \end{tabular}
 \end{table}
 
-Texts with both labels teach the model two opposite answers. Articles shared between training and test make the test easier than it should be. The authors' external test set (460 fake, 540 real) takes its fake items from the same fact-checking sources as the training fakes; a simple keyword rule already reaches 82.3 macro-F1 on it, compared with 67 for the best model in~\cite{shibu2025scarcity}. \TODO{state the keyword list used for the 82.3 rule.}
+Texts with both labels teach the model two opposite answers. Articles shared between training and test make the test easier than it should be. The authors' external test set (460 fake, 540 real) takes its fake items from the same fact-checking sources as the training fakes; a simple keyword rule already reaches 87.3 macro-F1 on it, compared with 67 for the best model in~\cite{shibu2025scarcity}. The rule calls an article fake if its headline or content contains any of seven fact-checking words: \textit{bhuya} and \textit{bhuyo} (fake), \textit{gujob} (rumour), \textit{mithya} (false), \textit{bibhrantikor} (misleading), \textit{fact-check} and \textit{sotyota} (truth/authenticity), after Unicode normalisation.
 
 \subsection{Cleaned splits}
 We remove every text that appears with both labels and keep each remaining text only in its earliest split (train, then validation, then test). This gives 39,056 / 8,200 / 8,159 articles, with 6,315 / 1,201 / 1,187 fakes.
@@ -244,7 +244,7 @@ Qwen2.5-7B (zero-shot) & \multicolumn{2}{c}{11.0} & 11.3\\
 \end{table}
 
 \subsection{External test set}
-On the authors' external set, our BanglaBERT scores 96--98 macro-F1 for every training version, far above the 67 reported for BLOOM~\cite{shibu2025scarcity}. Because a keyword rule already reaches 82.3 and the fake items come from the same fact-checking sources as the training fakes, we read this as further evidence of source shortcuts, not as better fake news detection.
+On the authors' external set, our BanglaBERT scores 96--98 macro-F1 for every training version, far above the 67 reported for BLOOM~\cite{shibu2025scarcity}. Because a keyword rule already reaches 87.3 and the fake items come from the same fact-checking sources as the training fakes, we read this as further evidence of source shortcuts, not as better fake news detection.
 
 \subsection{Zero-shot LLM}
 Qwen2.5-7B reaches 64.7 macro-F1 on a balanced sample of 1,000 clean test articles (68.9 with the best threshold chosen on that sample, an optimistic upper bound). In the swap test, fake edges change its answer no more than the control does (11.0\% vs.\ 11.3\%). The LLM does not use the website shortcut, but it is far less accurate than the fine-tuned model. Qwen also gives independent support to our labels: it calls only 11.9\% of the articles we labelled genuine ``fake'', compared with 61.4\% of satire, 66.7\% of misleading and 66.7\% of clickbait articles.
@@ -283,7 +283,7 @@ This also explains two results in the original paper~\cite{shibu2025scarcity}: l
 Cleaning helps a little and should be the default. It does not fix the shortcut, because satire and fact-check sites still have their own typical openings and endings. Fine-grained types make the dataset more useful: satire detection, clickbait detection and misinformation detection are different tasks and should be measured separately.
 
 \subsection{Limitations}
-The type labels come from an AI annotator with a stability check and a source-verified spot check, not from several independent human annotators. The sample has 300 articles, so the main shares have a margin of about $\pm$6 points. The deceptive-fake type is small, so its scores are the least stable. Labels for all 10,499 articles are model predictions. The zero-shot LLM was tested on one model and one prompt. \TODO{add a second human annotator for at least 100 items if time allows.}
+The type labels come from an AI annotator with a stability check and a source-verified spot check, not from several independent human annotators. The sample has 300 articles, so the main shares have a margin of about $\pm$6 points. The deceptive-fake type is small, so its scores are the least stable. Labels for all 10,499 articles are model predictions. The zero-shot LLM was tested on one model and one prompt. A second independent human annotation of a larger subset is left for future work.
 
 % ---------------------------------------------------------------------
 \section{Conclusion}
@@ -293,7 +293,7 @@ We audited BanFakeNews-2.0 and labelled its fake class at a fine-grained level. 
 Cleaned splits, type labels and notebooks: \url{https://github.com/Deadfish54/bangla-fake-news-detection}.
 
 \section*{Use of AI Tools}
-An AI assistant (Claude, Anthropic) was used as the annotator for the 300-article type labels, under the checks described in Section IV-B, and to help write code. All results were produced by the code in our repository. \TODO{check the venue's AI-use policy and adjust this statement.}
+An AI assistant (Claude, Anthropic) was used as the annotator for the 300-article type labels, under the checks described in Section IV-B, and to help write code. All results were produced by the code in our repository, and the authors checked and take responsibility for all labels, analyses and text.
 
 \bibliographystyle{IEEEtran}
 \bibliography{refs}
