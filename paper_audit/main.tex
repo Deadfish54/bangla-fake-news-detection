@@ -26,19 +26,19 @@
 \title{Half of the Fake News Is Not Fake: Auditing and\\Re-labelling the BanFakeNews-2.0 Dataset}
 
 \author{\IEEEauthorblockN{Mahbubul Alam}
-\IEEEauthorblockA{\textit{Dept. of Computer Science and Engineering} \\
+\IEEEauthorblockA{\textit{Dept. of CSE} \\
 \textit{East Delta University}\\
 Chattogram, Bangladesh \\
 223011012@eastdelta.edu.bd}
 \and
 \IEEEauthorblockN{Joy Das}
-\IEEEauthorblockA{\textit{Dept. of Computer Science and Engineering} \\
+\IEEEauthorblockA{\textit{Dept. of CSE} \\
 \textit{East Delta University}\\
 Chattogram, Bangladesh \\
 232010412@eastdelta.edu.bd}
 \and
 \IEEEauthorblockN{Arpita Majumder}
-\IEEEauthorblockA{\textit{Dept. of Computer Science and Engineering} \\
+\IEEEauthorblockA{\textit{Dept. of CSE} \\
 \textit{East Delta University}\\
 Chattogram, Bangladesh \\
 232010712@eastdelta.edu.bd}
@@ -62,10 +62,10 @@ A high score is only useful if the labels are right and the model learns the rig
 
 In this paper we open the ``fake'' box of BanFakeNews-2.0 and check what is inside. Our contributions are:
 \begin{itemize}
-\item \textbf{Data audit:} label conflicts, split leaks, cleaned splits.
-\item \textbf{Fine-grained labels:} 300 fake articles in eight types.
-\item \textbf{Shortcut evidence:} TF-IDF probes and a swap test.
-\item \textbf{Stronger models:} 89.5 macro-F1; 87\% type accuracy.
+\item \textbf{A data audit.} We find texts with contradictory labels, articles shared between training and test splits, and an external test set built from the same sources as the training fakes. We release cleaned splits.
+\item \textbf{Fine-grained labels for the fake class.} We label 300 fake articles into eight types and check the labels in two ways. About half of the fake class is not fake news, and only about one in nine articles is deceptive fake news.
+\item \textbf{Evidence of shortcut learning.} Simple probes and a swap test show that models rely heavily on the website text at the edges of each article. A zero-shot LLM does not, but it is less accurate.
+\item \textbf{A stronger baseline and a type classifier.} Fine-tuned BanglaBERT reaches 88.9 macro-F1 on the original split and 89.5 on cleaned data. A BanglaBERT type classifier separates satire, mislabeled real news and deceptive fakes with 87\% accuracy.
 \end{itemize}
 
 % ---------------------------------------------------------------------
