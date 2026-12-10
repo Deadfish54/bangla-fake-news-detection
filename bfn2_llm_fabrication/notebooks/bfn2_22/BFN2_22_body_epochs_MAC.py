@@ -25,7 +25,7 @@ warnings.filterwarnings('ignore')
 # ---------------- settings ----------------
 FAST_DEV_RUN = os.environ.get('BFN_FAST') == '1'   # 1 = tiny check run (a few minutes)
 VARIANTS     = ['full', 'cut', 'body']
-SEEDS        = [int(x) for x in os.environ.get('BFN_SEEDS', '46').split(',')]   # Mac does seed 46 by default
+SEEDS        = [int(x) for x in os.environ.get('BFN_SEEDS', '44,45,46').split(',')]   # Mac does what is left: seeds 44 (body only, the others are done), 45, 46
 MODEL_NAME   = 'csebuetnlp/banglabert'
 MAX_LEN      = 256
 MAX_EPOCHS   = 20

@@ -29,6 +29,6 @@ echo "==== quick check (about 5-10 minutes) $(date)" | tee -a run22mac_log.txt
 BFN_FAST=1 caffeinate -dimsu ./venv/bin/python -u BFN2_22_body_epochs_MAC.py 2>&1 | tee -a run22mac_log.txt
 if [ $? -ne 0 ]; then echo "==== QUICK CHECK FAILED - send run22mac_log.txt to Claude" | tee -a run22mac_log.txt; exit 1; fi
 
-echo "==== quick check OK, full run started (seed ${BFN_SEEDS:-46}) $(date)" | tee -a run22mac_log.txt
+echo "==== quick check OK, full run started (seeds ${BFN_SEEDS:-44,45,46}) $(date)" | tee -a run22mac_log.txt
 caffeinate -dimsu ./venv/bin/python -u BFN2_22_body_epochs_MAC.py 2>&1 | tee -a run22mac_log.txt
 echo "==== Mac run finished $(date)" | tee -a run22mac_log.txt
