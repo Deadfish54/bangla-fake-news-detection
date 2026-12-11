@@ -125,7 +125,7 @@ We draw a stratified random sample of 300 fake articles, 100 from each sub-code,
 \end{itemize}
 
 \subsection{What is inside the fake class}
-Table~\ref{tab:types} and Fig.~\ref{fig:composition} show the result. The largest group is \emph{genuine} news. Together with fact-checks and non-news items, 52.0\% (95\% CI 45.8--58.1) of the fake class is not fake news. Satire is 36.9\%. Only misleading, clickbait and fabricated articles, about 11\%, are deceptive fake news. Sub-code 0 is mostly satire (66 of 100), while sub-code 2, the largest, is mostly genuine news (50 of 100). Of the 42 sampled articles that also appear with an authentic label, 40 were judged genuine. 45 of the 300 articles are machine-translated foreign news.
+Table~\ref{tab:types} and Fig.~\ref{fig:composition} show the result, and Table~\ref{tab:examples} gives one example of each common type. The largest group is \emph{genuine} news. Together with fact-checks and non-news items, 52.0\% (95\% CI 45.8--58.1) of the fake class is not fake news. Satire is 36.9\%. Only misleading, clickbait and fabricated articles, about 11\%, are deceptive fake news. Sub-code 0 is mostly satire (66 of 100), while sub-code 2, the largest, is mostly genuine news (50 of 100). Of the 42 sampled articles that also appear with an authentic label, 40 were judged genuine. 45 of the 300 articles are machine-translated foreign news.
 
 \begin{table}[t]
 \centering
@@ -151,6 +151,23 @@ fake & Clickbait & 6 & 2.3 [0.3, 4.3]\\
 \end{table}
 
 For modelling we merge the eight categories into three types (Table~\ref{tab:types}, first column), because some categories have only four to twelve examples.
+
+\begin{table}[t]
+\centering
+\caption{Four headlines that BanFakeNews-2.0 labels \emph{fake}, with our type label. All four were checked against their original source.}
+\label{tab:examples}
+\small
+\begin{tabular}{@{}p{1.45cm}p{6.35cm}@{}}
+\toprule
+Our label & Headline (Bangla) and English translation\\
+\midrule
+Satire & \includegraphics{figures/bn/ex_satire.pdf}\newline \emph{``Ashraful is a curse: Motichur''} --- invented quotes from a parody character.\\[2pt]
+Genuine & \includegraphics{figures/bn/ex_genuine.pdf}\newline \emph{``US Muslims on the no-fly list can sue''} --- a Reuters court report.\\[2pt]
+Fact-check & \includegraphics{figures/bn/ex_factcheck.pdf}\newline \emph{``Beware: fake information about symptoms of a new Omicron variant is spreading on social media''} --- the article warns readers about a false claim.\\[2pt]
+Misleading & \includegraphics{figures/bn/ex_misleading.pdf}\newline \emph{``Investigation after thousands vote from the grave in this California county''} --- the body reports 265 dead voters.\\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \begin{figure}[t]
 \centering
@@ -231,6 +248,26 @@ Model / training data & s42 & s43 & s44 & Mean \\
 
 \subsection{Shortcut probes}
 Table~\ref{tab:probes} and Fig.~\ref{fig:probes} show the TF-IDF probes. A model that sees only the first and last 60 characters scores 80.7, almost as high as the full text (82.3). Six surface statistics alone reach 75.7. Most of the signal is available without reading the story.
+
+Table~\ref{tab:fingerprints} shows why. Many articles begin or end with text that belongs to the website, not to the story. A satire site starts 205 test articles with the parody byline \emph{nijossho motibedok}, while real newspapers start with \emph{nijossho protibedok} (``staff reporter''). The two differ by only two letters, yet the first never appears in a real article. The swap test makes exactly this kind of change: it gives a real article the opening and ending of a fake-labelled one.
+
+\begin{table}[t]
+\centering
+\caption{Text in the first or last 60 characters and how often it occurs in the original test split (1,808 fake and 7,274 real articles).}
+\label{tab:fingerprints}
+\small
+\begin{tabular}{@{}lp{4.4cm}rr@{}}
+\toprule
+Where & Text (meaning) & Fake & Real\\
+\midrule
+Start & \includegraphics{figures/bn/fp_moti.pdf} (parody byline of a satire site) & 205 & 0\\
+Start & \includegraphics{figures/bn/fp_proti.pdf} (``staff reporter'') & 10 & 166\\
+Start & \includegraphics{figures/bn/fp_report.pdf} (a news agency's desk) & 2 & 110\\
+End & \texttt{adsbygoogle...} (left-over ad code) & 14 & 0\\
+End & \includegraphics{figures/bn/fp_bdp.pdf} (a newspaper's sign-off) & 0 & 163\\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \begin{figure}[t]
 \centering
