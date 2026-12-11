@@ -1,5 +1,7 @@
 % =====================================================================
-% Auditing BanFakeNews-2.0 -- DRAFT v2 (8 Dec 2026)
+% Auditing BanFakeNews-2.0 -- DRAFT v3 (11 Dec 2026)
+% v3: Section V-B points to the epoch test in Section VI-D; epoch-curve
+%     range corrected from the CSV (88.9--89.7); section labels added.
 % IEEE conference template (IEEEtran is built into Overleaf).
 % \TODO{...} marks things the authors must still check or fill in.
 % =====================================================================
@@ -108,17 +110,17 @@ The appendix of~\cite{shibu2025scarcity} lists the websites behind the data (its
 \item \textbf{Fact-checking pages:} \textit{jachai.org}, \textit{boombd.com}, and the fake-news sections of Hindustan Times Bangla and Anandabazar. These pages explain why a claim is false, so their own text is not fake news.
 \item \textbf{Mainstream newspapers:} \textit{bd-pratidin.com}, \textit{dailyinqilab.com}, \textit{bangla.dhakatribune.com} and \textit{banglainsider.com}. Bd-Pratidin also appears in the authentic list.
 \end{itemize}
-The paper's text also says the data came from ``the top 30'' news portals and ``six'' fact-checking platforms, which does not match the tables. These sources explain what we find in Section~IV: satire, fact-checks and ordinary news from mainstream outlets all end up with the fake label.
+The paper's text also says the data came from ``the top 30'' news portals and ``six'' fact-checking platforms, which does not match the tables. These sources explain what we find in Section~\ref{sec:labels}: satire, fact-checks and ordinary news from mainstream outlets all end up with the fake label.
 
-\subsection{Cleaned splits}
+\subsection{Cleaned splits}\label{sec:clean}
 We remove every text that appears with both labels and keep each remaining text only in its earliest split (train, then validation, then test). This gives 39,056 / 8,200 / 8,159 articles, with 6,315 / 1,201 / 1,187 fakes.
 
 % ---------------------------------------------------------------------
-\section{Fine-Grained Labels for the Fake Class}
+\section{Fine-Grained Labels for the Fake Class}\label{sec:labels}
 \subsection{Label scheme}
 We define eight categories and apply them in a fixed order (the first that fits is used): \emph{not news} (ads, tips, horoscopes), \emph{fact-check} (an article that exposes a false claim), \emph{satire} (parody meant to be read as a joke), \emph{clickbait} (the headline promises what the body does not deliver), \emph{misleading} (a real event with a key fact twisted), \emph{fabricated} (the event or quotes are made up), \emph{genuine} (a normal, true report) and \emph{unsure}. News about a crime that involves fakes (for example, an arrest for selling fake products) counts as genuine. A parody byline such as the joke on ``reporter'' used by Bangla satire sites means satire. We also mark articles that are machine-translated foreign news.
 
-\subsection{Sample and procedure}
+\subsection{Sample and procedure}\label{sec:procedure}
 We draw a stratified random sample of 300 fake articles, 100 from each sub-code, and weight results back to the sub-code sizes. Each article was labelled by an AI annotator (Claude, Anthropic) that followed a written guide with definitions and worked examples taken from outside the sample. We disclose this openly and check the labels in two ways:
 \begin{itemize}
 \item \textbf{Stability.} 60 articles were labelled a second time without seeing the first labels. The two passes agree on 91.7\% of items (Cohen's $\kappa$ = 0.87 for eight labels, 0.83 for fake vs.\ not fake).
@@ -187,19 +189,22 @@ Misleading & \includegraphics{figures/bn/ex_misleading.pdf}\newline \emph{``Inve
 \end{figure}
 
 \subsection{Data versions}
-We train on three versions (Fig.~\ref{fig:pipeline}): \emph{original} (the released splits), \emph{clean} (Section III-D) and \emph{clean-typed} (clean, minus about 100 fake-labelled articles that our labels mark as genuine, fact-check or not news). Every model is also scored on the original test split, so that results can be compared with~\cite{shibu2025scarcity}.
+We train on three versions (Fig.~\ref{fig:pipeline}): \emph{original} (the released splits), \emph{clean} (Section~\ref{sec:clean}) and \emph{clean-typed} (clean, minus about 100 fake-labelled articles that our labels mark as genuine, fact-check or not news). Every model is also scored on the original test split, so that results can be compared with~\cite{shibu2025scarcity}.
 
 \subsection{Models}
-\textbf{BanglaBERT}~\cite{bhattacharjee2022banglabert} is fine-tuned on headline and content joined by a separator, with a maximum of 256 tokens, AdamW (learning rate $2\times10^{-5}$, batch 16, 3 epochs, 10\% warm-up), class-weighted cross-entropy and mixed precision. We keep the epoch with the best validation macro-F1 and choose the decision threshold on the validation set; the test set is used once. We run three seeds (42, 43, 44).
+\textbf{BanglaBERT}~\cite{bhattacharjee2022banglabert} is fine-tuned on headline and content joined by a separator, with a maximum of 256 tokens, AdamW (learning rate $2\times10^{-5}$, batch 16, 3 epochs, 10\% warm-up; longer training: Section~\ref{sec:edgecut}), class-weighted cross-entropy and mixed precision. We keep the epoch with the best validation macro-F1 and choose the decision threshold on the validation set; the test set is used once. We run three seeds (42, 43, 44).
 
 \textbf{Probes.} TF-IDF features with logistic regression, trained on different parts of each article: full text, headline only, only the first and last 60 characters, the body without them, and six surface statistics.
 
 \textbf{Zero-shot LLM.} Qwen2.5-7B-Instruct~\cite{qwen2025qwen25} in 4-bit precision reads the headline and the first 1,000 characters and is asked to answer FAKE or REAL. We use the probability of the first answer token as its score.
 
 \textbf{Type classifier.} BanglaBERT with a 3-way or 7-way head, evaluated with 5-fold cross-validation on our labelled articles. In a second setting we add borrowed training data: 881 satire and 64 clickbait articles from the labelled fake set of BanFakeNews~\cite{hossain2020banfakenews}, and 1,500 clickbait and 1,500 non-clickbait articles from BanglaBait~\cite{mahtab2023banglabait}. Borrowed articles that match one of our labelled articles are removed (36), and borrowed data is used only for training. The 3-type model trains for 5 epochs and the 7-type model for 3 epochs.
+% NOTE (11 Dec): BFN2-23 (type classifiers, fixed epochs vs. up to 20 with early
+% stopping) had no results yet. When it finishes, add one sentence here, e.g.
+% ``Training up to 20 epochs with early stopping gave X (vs. Y).''
 
 \subsection{Edge removal and longer training}
-To test whether a model can do without the edges, we train BanglaBERT on the clean data with three inputs: \emph{full text} (headline and content), \emph{edges cut} (headline and content without its first and last 60 characters) and \emph{body only} (content without those characters and without the headline). Here each model may train for up to 20 epochs; we stop when validation macro-F1 has not improved for 3 epochs and keep the best epoch. We use five seeds (42--46). Seeds 42--44 were run on an RTX 2060 and the rest on a Kaggle T4 GPU, with the same code. For these models the swap test replaces the first and last 60 characters of the text the model actually reads.
+To test whether a model can do without the edges, we train BanglaBERT on the clean data with three inputs: \emph{full text} (headline and content), \emph{edges cut} (headline and content without its first and last 60 characters) and \emph{body only} (content without those characters and without the headline). Here each model may train for up to 20 epochs; we stop when validation macro-F1 has not improved for 3 epochs and keep the best epoch. We use five seeds (42--46). Seeds 42--44 ran on an RTX 2060 (body only, seed 44: Kaggle) and the rest on a Kaggle T4 GPU, with the same code. For these models the swap test replaces the first and last 60 characters of the text the model actually reads.
 
 \subsection{Swap test}
 For real test articles that the model classifies correctly, we replace the first and last 60 characters with those of a random fake test article and count how many become ``fake''. As a control, we swap in the edges of another real article. The gap between the two numbers measures how much the model relies on the edges. We run the same test in the other direction for fake articles.
@@ -271,7 +276,7 @@ End & \includegraphics{figures/bn/fp_bdp.pdf} (a newspaper's sign-off) & 0 & 163
 
 
 
-\subsection{Swap test}
+\subsection{Swap test}\label{sec:swapres}
 Table~\ref{tab:swap} and Fig.~\ref{fig:swap} give the swap test for BanglaBERT (seeds 42 and 44) and for Qwen. Fake edges turn 38--46\% of correctly classified real articles into ``fake'', while edges from other real articles change only 1--2\%. In the other direction, real edges turn 7--13\% of fake articles into ``real''. Training on cleaned data lowers the effect slightly on average (from 42.1\% to 37.9\% and 34.1\%), but the change is not consistent across seeds, so cleaning does not remove the shortcut. Adding a COVID-19 sentence to real articles changes BanglaBERT's decision in at most 1.4\% of cases, so topic words matter much less than the website edges for this model.
 
 \begin{figure}[t]
@@ -298,8 +303,8 @@ Qwen2.5-7B (zero-shot) & \multicolumn{2}{c}{11.0} & 11.3\\
 \end{tabular}
 \end{table}
 
-\subsection{Removing the edges}
-Table~\ref{tab:edgecut} and Fig.~\ref{fig:edgecut} show the effect of cutting the edges before training. With full text, fake edges turn 32\% of correctly classified real articles into ``fake'' (a little lower than the 38\% in Section~VI-C, because these models train with early stopping and are averaged over five seeds). With the edges cut, this falls to 8\%, and to 10\% for the body alone, while the controls stay near 1\%. Accuracy on the original test split drops by only 0.6 points (89.4 to 88.9); dropping the headline as well costs another 0.9 points. The remaining 8\% is still well above the control, so cutting the edges reduces the shortcut but does not remove it. The size of the remaining effect also differed between machines (about 6\% on the RTX 2060 and 12\% on Kaggle for edges cut), while the full-text value was similar on both (34\% and 30\%).
+\subsection{Removing the edges}\label{sec:edgecut}
+Table~\ref{tab:edgecut} and Fig.~\ref{fig:edgecut} show the effect of cutting the edges before training. With full text, fake edges turn 32\% of correctly classified real articles into ``fake'' (a little lower than the 38\% in Section~\ref{sec:swapres}, because these models train with early stopping and are averaged over five seeds). With the edges cut, this falls to 8\%, and to 10\% for the body alone, while the controls stay near 1\%. Accuracy on the original test split drops by only 0.6 points (89.4 to 88.9); dropping the headline as well costs another 0.9 points. The remaining 8\% is still well above the control, so cutting the edges reduces the shortcut but does not remove it. The size of the remaining effect also differed between machines (about 6\% on the RTX 2060 and 12\% on Kaggle for edges cut), while the full-text value was similar on both (34\% and 30\%).
 
 \begin{figure}[t]
 \centering
@@ -323,7 +328,7 @@ Body only & 87.97 $\pm$ 0.42 & 91.50 & 10.3 $\pm$ 4.0 & 1.0\\
 \end{tabular}
 \end{table}
 
-\textbf{Number of epochs.} Allowed up to 20 epochs, no model trained longer than 10, and the best epoch was always between 3 and 7 (mean 4.4 for full text, 3.8 and 3.4 for the cut inputs). With early stopping, full-text BanglaBERT on clean data reaches 89.44 on the original split, almost the same as with 3 epochs (89.5). To see the whole curve, we also trained one full-text model (seed 42) for exactly 20 epochs without early stopping (Fig.~\ref{fig:epochs}). Validation macro-F1 peaks at epoch 5 (93.96) and then drifts down, while the training loss keeps falling from 0.40 to 0.02, a clear sign of overfitting. On the original test split the score stays between 89.0 and 89.6 from epoch 4 to epoch 20. Longer training therefore does not change our results.
+\textbf{Number of epochs.} Allowed up to 20 epochs, no model trained longer than 10, and the best epoch was always between 3 and 7 (mean 4.4 for full text, 3.8 and 3.4 for the cut inputs). With early stopping, full-text BanglaBERT on clean data reaches 89.44 on the original split, almost the same as with 3 epochs (89.5). To see the whole curve, we also trained one full-text model (seed 42) for exactly 20 epochs without early stopping (Fig.~\ref{fig:epochs}). Validation macro-F1 peaks at epoch 5 (93.96) and then drifts down, while the training loss keeps falling from 0.40 to 0.02, a clear sign of overfitting. On the original test split the score stays between 88.9 and 89.7 from epoch 4 to epoch 20. Longer training therefore does not change our results.
 
 \begin{figure}[t]
 \centering
@@ -389,7 +394,7 @@ We audited BanFakeNews-2.0 and labelled its fake class at a fine-grained level. 
 Cleaned splits, type labels and notebooks: \url{https://github.com/Deadfish54/bangla-fake-news-detection}.
 
 \section*{Use of AI Tools}
-An AI assistant (Claude, Anthropic) was used as the annotator for the 300-article type labels, under the checks described in Section IV-B, and to help write code. All results were produced by the code in our repository, and the authors checked and take responsibility for all labels, analyses and text.
+An AI assistant (Claude, Anthropic) was used as the annotator for the 300-article type labels, under the checks described in Section~\ref{sec:procedure}, and to help write code. All results were produced by the code in our repository, and the authors checked and take responsibility for all labels, analyses and text.
 
 \bibliographystyle{IEEEtran}
 \bibliography{refs}
