@@ -205,7 +205,7 @@ We train on three versions (Fig.~\ref{fig:pipeline}): \emph{original} (the relea
 
 \textbf{Zero-shot LLM.} Qwen2.5-7B-Instruct~\cite{qwen2025qwen25} in 4-bit precision reads the headline and the first 1,000 characters and is asked to answer FAKE or REAL. We use the probability of the first answer token as its score.
 
-\textbf{Type classifier.} BanglaBERT with a 3-way or 7-way head, evaluated with 5-fold cross-validation on our labelled articles. In a second setting we add borrowed training data: 881 satire and 64 clickbait articles from the labelled fake set of BanFakeNews~\cite{hossain2020banfakenews}, and 1,500 clickbait and 1,500 non-clickbait articles from BanglaBait~\cite{mahtab2023banglabait}. Borrowed articles that match one of our labelled articles are removed (36), and borrowed data is used only for training.
+\textbf{Type classifier.} BanglaBERT with a 3-way or 7-way head, evaluated with 5-fold cross-validation on our labelled articles. In a second setting we add borrowed training data: 881 satire and 64 clickbait articles from the labelled fake set of BanFakeNews~\cite{hossain2020banfakenews}, and 1,500 clickbait and 1,500 non-clickbait articles from BanglaBait~\cite{mahtab2023banglabait}. Borrowed articles that match one of our labelled articles are removed (36), and borrowed data is used only for training. The 3-type model trains for 5 epochs and the 7-type model for 3 epochs.
 
 \subsection{Edge removal and longer training}
 To test whether a model can do without the edges, we train BanglaBERT on the clean data with three inputs: \emph{full text} (headline and content), \emph{edges cut} (headline and content without its first and last 60 characters) and \emph{body only} (content without those characters and without the headline). Here each model may train for up to 20 epochs; we stop when validation macro-F1 has not improved for 3 epochs and keep the best epoch. We use five seeds (42--46). Seeds 42--44 were run on an RTX 2060 and the rest on a Kaggle T4 GPU, with the same code. For these models the swap test replaces the first and last 60 characters of the text the model actually reads.
@@ -213,10 +213,31 @@ To test whether a model can do without the edges, we train BanglaBERT on the cle
 \subsection{Swap test}
 For real test articles that the model classifies correctly, we replace the first and last 60 characters with those of a random fake test article and count how many become ``fake''. As a control, we swap in the edges of another real article. The gap between the two numbers measures how much the model relies on the edges. We run the same test in the other direction for fake articles.
 
+\subsection{Summary of trained models}
+Table~\ref{tab:training} lists every BanglaBERT model we trained. Only the BanglaBERT models are trained over epochs; the probes are fitted in one step and the LLM is not trained at all.
+
+\begin{table}[t]
+\centering
+\caption{All BanglaBERT models (the TF-IDF probes and the zero-shot LLM have no epochs). Epochs ``$\le$20'' means early stopping with patience 3; the number in brackets is the range of best epochs.}
+\label{tab:training}
+\small
+\begin{tabular}{@{}lrll@{}}
+\toprule
+BanglaBERT model & $n$ & Seeds & Epochs\\
+\midrule
+Fake/real, 3 data versions & 9 & 42--44 & 3\\
+Fake/real, 3 inputs & 15 & 42--46 & $\le$20 (3--7)\\
+Fake/real, curve & 1 & 42 & 20\\
+3 types, 5 folds & 5 & 0 & 5\\
+7 types, 5 folds $\times$ 2 & 10 & 0 & 3\\
+\bottomrule
+\end{tabular}
+\end{table}
+
 % ---------------------------------------------------------------------
 \section{Results}
 \subsection{Fake vs.\ real detection}
-Table~\ref{tab:binary} and Fig.~\ref{fig:binary} compare our BanglaBERT with the results reported in~\cite{shibu2025scarcity} on the same test split. With the same model and data, our setup scores 88.9 against the reported 81, and it is close to the best reported model (BLOOM-560M, 89). Training on cleaned data gives a small gain that appears in every seed (89.5). The original paper does not list all its training settings, so we do not claim to know the exact reason for the gap. On the clean test split the scores are about 93, but that is a different test set and should not be compared with the numbers above.
+Fig.~\ref{fig:binary} compares our BanglaBERT with the results reported in~\cite{shibu2025scarcity} on the same test split. With the same model and data, our setup scores 88.9 against the reported 81, and it is close to the best reported model (BLOOM-560M, 89). Training on cleaned data gives a small gain that appears in every seed (89.5). The original paper does not list all its training settings, so we do not claim to know the exact reason for the gap. On the clean test split the scores are about 93, but that is a different test set and should not be compared with the numbers above.
 
 \begin{figure}[t]
 \centering
@@ -225,29 +246,10 @@ Table~\ref{tab:binary} and Fig.~\ref{fig:binary} compare our BanglaBERT with the
 \label{fig:binary}
 \end{figure}
 
-\begin{table}[t]
-\centering
-\caption{Macro-F1 on the original BanFakeNews-2.0 test split.}
-\label{tab:binary}
-\begin{tabular}{lcccc}
-\toprule
-Model / training data & s42 & s43 & s44 & Mean \\
-\midrule
-\multicolumn{5}{l}{\textit{Reported in~\cite{shibu2025scarcity}}}\\
-\quad BanglaBERT & & & & 81\\
-\quad SagorBERT / m-BERT & & & & 87\\
-\quad BLOOM-560M (QLoRA) & & & & 89\\
-\midrule
-\multicolumn{5}{l}{\textit{Ours, BanglaBERT}}\\
-\quad Original & 88.94 & 88.87 & 88.95 & \textbf{88.9}\\
-\quad Clean & 89.49 & 89.49 & 89.38 & \textbf{89.5}\\
-\quad Clean-typed & 89.54 & 89.46 & 89.11 & \textbf{89.4}\\
-\bottomrule
-\end{tabular}
-\end{table}
+
 
 \subsection{Shortcut probes}
-Table~\ref{tab:probes} and Fig.~\ref{fig:probes} show the TF-IDF probes. A model that sees only the first and last 60 characters scores 80.7, almost as high as the full text (82.3). Six surface statistics alone reach 75.7. Most of the signal is available without reading the story.
+Fig.~\ref{fig:probes} shows the TF-IDF probes. A model that sees only the first and last 60 characters scores 80.7, almost as high as the full text (82.3). Six surface statistics alone reach 75.7. Most of the signal is available without reading the story.
 
 Table~\ref{tab:fingerprints} shows why. Many articles begin or end with text that belongs to the website, not to the story. A satire site starts 205 test articles with the parody byline \emph{nijossho motibedok}, while real newspapers start with \emph{nijossho protibedok} (``staff reporter''). The two differ by only two letters, yet the first never appears in a real article. The swap test makes exactly this kind of change: it gives a real article the opening and ending of a fake-labelled one.
 
@@ -276,22 +278,7 @@ End & \includegraphics{figures/bn/fp_bdp.pdf} (a newspaper's sign-off) & 0 & 163
 \label{fig:probes}
 \end{figure}
 
-\begin{table}[t]
-\centering
-\caption{TF-IDF probes (macro-F1, original and clean test splits).}
-\label{tab:probes}
-\begin{tabular}{lcc}
-\toprule
-Input & Original & Clean\\
-\midrule
-Headline + full content & 82.3 & 87.2\\
-Body without first/last 60 chars & 80.2 & 84.6\\
-Only first + last 60 chars & 80.7 & 83.9\\
-Headline only & 70.5 & 71.4\\
-Six surface statistics & 75.7 & 79.2\\
-\bottomrule
-\end{tabular}
-\end{table}
+
 
 \subsection{Swap test}
 Table~\ref{tab:swap} and Fig.~\ref{fig:swap} give the swap test for BanglaBERT (seeds 42 and 44) and for Qwen. Fake edges turn 38--46\% of correctly classified real articles into ``fake'', while edges from other real articles change only 1--2\%. In the other direction, real edges turn 7--13\% of fake articles into ``real''. Training on cleaned data lowers the effect slightly on average (from 42.1\% to 37.9\% and 34.1\%), but the change is not consistent across seeds, so cleaning does not remove the shortcut. Adding a COVID-19 sentence to real articles changes BanglaBERT's decision in at most 1.4\% of cases, so topic words matter much less than the website edges for this model.
@@ -321,7 +308,7 @@ Qwen2.5-7B (zero-shot) & \multicolumn{2}{c}{11.0} & 11.3\\
 \end{table}
 
 \subsection{Removing the edges}
-Table~\ref{tab:edgecut} and Fig.~\ref{fig:edgecut} show the effect of cutting the edges before training. With full text, fake edges turn 32\% of correctly classified real articles into ``fake''. With the edges cut, this falls to 8\%, and to 10\% for the body alone, while the controls stay near 1\%. Accuracy on the original test split drops by only 0.6 points (89.4 to 88.9); dropping the headline as well costs another 0.9 points. The remaining 8\% is still well above the control, so cutting the edges reduces the shortcut but does not remove it. The size of the remaining effect also differed between machines (about 6\% on the RTX 2060 and 12\% on Kaggle for edges cut), while the full-text value was similar on both (34\% and 30\%).
+Table~\ref{tab:edgecut} and Fig.~\ref{fig:edgecut} show the effect of cutting the edges before training. With full text, fake edges turn 32\% of correctly classified real articles into ``fake'' (a little lower than the 38\% in Section~VI-C, because these models train with early stopping and are averaged over five seeds). With the edges cut, this falls to 8\%, and to 10\% for the body alone, while the controls stay near 1\%. Accuracy on the original test split drops by only 0.6 points (89.4 to 88.9); dropping the headline as well costs another 0.9 points. The remaining 8\% is still well above the control, so cutting the edges reduces the shortcut but does not remove it. The size of the remaining effect also differed between machines (about 6\% on the RTX 2060 and 12\% on Kaggle for edges cut), while the full-text value was similar on both (34\% and 30\%).
 
 \begin{figure}[t]
 \centering
