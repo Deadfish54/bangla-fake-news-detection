@@ -14,7 +14,8 @@
 \usepackage{tikz}
 \usepackage{pgfplots}
 \pgfplotsset{compat=1.17}
-\usetikzlibrary{positioning,arrows.meta,calc}
+\usetikzlibrary{positioning,arrows.meta,calc,shadows}
+\usepackage[scaled=0.92]{helvet}
 \tikzset{
   box/.style={draw, rounded corners=2pt, align=center, font=\scriptsize, minimum height=7mm, inner sep=2pt, text width=21mm},
   arr/.style={-{Stealth[length=1.6mm]}, thick}
@@ -171,7 +172,7 @@ Misleading & \includegraphics{figures/bn/ex_misleading.pdf}\newline \emph{``Inve
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=\columnwidth]{figures/fig1_fake_class_composition.png}
+\includegraphics[width=0.9\columnwidth]{figures/fig1_fake_class_composition.png}
 \caption{What the fake class of BanFakeNews-2.0 contains (300-article sample, weighted to the whole fake class; raw counts in brackets). Colours show the three types used for modelling.}
 \label{fig:composition}
 \end{figure}
@@ -180,41 +181,8 @@ Misleading & \includegraphics{figures/bn/ex_misleading.pdf}\newline \emph{``Inve
 \section{Experimental Setup}
 \begin{figure}[t]
 \centering
-\resizebox{0.93\columnwidth}{!}{%
-\begin{tikzpicture}[
-  node distance=2.2mm and 2mm,
-  main/.style={rectangle, rounded corners=3pt, draw=blue!70!black, thick, fill=blue!6, text width=8.6cm, align=center, inner sep=3pt, font=\small},
-  det/.style={rectangle, rounded corners=3pt, draw=blue!70!black, thick, fill=blue!4, text width=4.1cm, align=center, inner sep=3pt, font=\footnotesize},
-  typ/.style={rectangle, rounded corners=3pt, draw=green!50!black, thick, fill=green!6, text width=4.1cm, align=center, inner sep=3pt, font=\footnotesize},
-  sub/.style={font=\scriptsize\color{black!70}},
-  flow/.style={-Stealth, thick, color=blue!70!black},
-  gflow/.style={-Stealth, thick, color=green!45!black}]
-\node[main, fill=blue!14] (data) {\textbf{BanFakeNews-2.0}\\[-1pt]{\scriptsize 60,544 articles: 48,678 real, 11,866 fake}};
-\node[main, below=of data] (audit) {\textbf{Data audit and cleaning} (Sec.~III)\\[-1pt]{\scriptsize 1,795 texts with both labels $\cdot$ 1,381 val/test articles also in train $\rightarrow$ clean splits 39,056 / 8,200 / 8,159}};
-\coordinate[below=4mm of audit] (fork);
-% left branch: detection
-\node[det, fill=blue!12, below left=4mm and 1.5mm of audit.south, anchor=north east] (dt) {\textbf{Fake vs.\ real detection}};
-\node[det, below=of dt] (d1) {\textbf{BanglaBERT}\\[-1pt]{\scriptsize original $\cdot$ clean $\cdot$ clean-typed; 3 seeds}};
-\node[det, below=of d1] (d2) {\textbf{Shortcut tests}\\[-1pt]{\scriptsize TF-IDF probes $\cdot$ swap first/last 60 chars}};
-\node[det, below=of d2] (d3) {\textbf{Edge removal}\\[-1pt]{\scriptsize full $\cdot$ edges cut $\cdot$ body only; 5 seeds, $\le$20 epochs}};
-\node[det, below=of d3] (d4) {\textbf{Zero-shot LLM}\\[-1pt]{\scriptsize Qwen2.5-7B, no training}};
-% right branch: types
-\node[typ, fill=green!14, below right=4mm and 1.5mm of audit.south, anchor=north west] (tt) {\textbf{Fine-grained types} (Sec.~IV)};
-\node[typ, below=of tt] (t1) {\textbf{300 fake articles labelled}\\[-1pt]{\scriptsize 8 categories $\rightarrow$ 3 types}};
-\node[typ, below=of t1] (t2) {\textbf{Label checks}\\[-1pt]{\scriptsize re-label agreement 91.7\% $\cdot$ 39/40 sources}};
-\node[typ, below=of t2] (t3) {\textbf{Borrowed training data}\\[-1pt]{\scriptsize BanFakeNews-2020 $\cdot$ BanglaBait}};
-\node[typ, below=of t3] (t4) {\textbf{Type classifier}\\[-1pt]{\scriptsize BanglaBERT, 3 / 7 types, 5-fold CV}};
-% bottom
-\node[main, fill=blue!14, below=5mm of d4.south east, anchor=north, xshift=1.5mm] (eval) {\textbf{Evaluation} (Sec.~VI)\\[-1pt]{\scriptsize macro-F1 (original and clean test) $\cdot$ swap flips vs.\ control $\cdot$ per-type F1}};
-\draw[flow] (data) -- (audit);
-\draw[flow] (audit.south) -- ++(0,-2mm) -| (dt.north);
-\draw[gflow] (audit.south) -- ++(0,-2mm) -| (tt.north);
-\foreach \x/\y in {dt/d1,d1/d2,d2/d3,d3/d4} \draw[flow] (\x) -- (\y);
-\foreach \x/\y in {tt/t1,t1/t2,t2/t3,t3/t4} \draw[gflow] (\x) -- (\y);
-\draw[flow] (d4.south) -- (d4.south |- eval.north);
-\draw[gflow] (t4.south) -- (t4.south |- eval.north);
-\end{tikzpicture}}
-\caption{Overview of the study (blue: fake vs.\ real; green: fake types).}
+\resizebox{0.9\columnwidth}{!}{\input{figures/overview_tikz.tex}}
+\caption{Overview of the study and its main findings.}
 \label{fig:pipeline}
 \end{figure}
 
@@ -296,7 +264,7 @@ End & \includegraphics{figures/bn/fp_bdp.pdf} (a newspaper's sign-off) & 0 & 163
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=\columnwidth]{figures/fig5_tfidf_probes.png}
+\includegraphics[width=0.9\columnwidth]{figures/fig5_tfidf_probes.png}
 \caption{TF-IDF probes trained on different parts of each article (macro-F1 on the original and clean test splits). ``Edges'' are the first and last 60 characters.}
 \label{fig:probes}
 \end{figure}

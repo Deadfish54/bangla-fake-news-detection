@@ -1,0 +1,79 @@
+\definecolor{cNavy}{HTML}{1F3A5F}
+\definecolor{cBlue}{HTML}{2E6FAC}
+\definecolor{cTeal}{HTML}{1F8A70}
+\definecolor{cAmber}{HTML}{D98E04}
+\definecolor{cRose}{HTML}{C0392B}
+\definecolor{cInk}{HTML}{2B2B2B}
+\definecolor{cMist}{HTML}{F4F6F9}
+\begin{tikzpicture}[
+  font=\sffamily, >={Stealth[length=2.2mm]},
+  hdr/.style={rectangle, rounded corners=2.5pt, fill=#1, text=white, font=\sffamily\bfseries\footnotesize, minimum height=4.6mm, inner xsep=4pt, anchor=north west},
+  body/.style={rectangle, rounded corners=2.5pt, draw=#1!70, line width=0.6pt, fill=white, font=\sffamily\scriptsize, text=cInk, align=left, inner sep=3pt, anchor=north west, drop shadow={opacity=0.18, shadow xshift=0.5pt, shadow yshift=-0.6pt}},
+  lane/.style={rectangle, rounded corners=5pt, fill=#1!6, draw=#1!35, line width=0.5pt},
+  stp/.style={circle, fill=cNavy, text=white, font=\sffamily\bfseries\small, minimum size=5.6mm, inner sep=0pt},
+  steplbl/.style={font=\sffamily\bfseries\footnotesize, text=cNavy, anchor=west},
+  flow/.style={->, line width=0.9pt, color=#1},
+  badge/.style={rectangle, rounded corners=6pt, fill=#1, text=white, font=\sffamily\bfseries\small, minimum width=2.5cm, minimum height=7.5mm, align=center, inner sep=2pt},
+  bnote/.style={font=\sffamily\scriptsize, text=cInk, align=center, text width=2.6cm}]
+
+% ---- helper: card(name, x, y, width, colour, title, body)
+\providecommand{\card}{}\renewcommand{\card}[7]{%
+  \node[body=#5, text width=#4-6pt, minimum height=5mm] (#1) at (#2,#3-0.40) {#7};
+  \node[hdr=#5, minimum width=#4, anchor=south west] (#1h) at ($(#1.north west)+(0,-0.6mm)$) {#6};
+}
+
+% ===== rail
+\draw[cNavy!25, line width=1.6pt] (0.28,-0.2) -- (0.28,-10.05);
+\node[stp] (s1) at (0.28,-0.25) {1}; \node[steplbl] at (0.62,-0.25) {DATA};
+\node[stp] (s2) at (0.28,-2.75) {2}; \node[steplbl] at (0.62,-2.75) {EXPERIMENTS};
+\node[stp] (s3) at (0.28,-8.55) {3}; \node[steplbl] at (0.62,-8.55) {FINDINGS};
+
+% ===== stage 1
+\card{ds}{0.75}{-0.75}{3.35cm}{cNavy}{BanFakeNews-2.0}{60,544 articles\\48,678 real $\cdot$ 11,866 fake}
+\card{au}{4.95}{-0.75}{3.75cm}{cAmber}{Audit \& cleaning}{1,795 texts with both labels\\1,381 val/test articles in train}
+\draw[flow=cNavy] (dsh.east) -- (auh.west);
+\node[font=\sffamily\scriptsize, text=cAmber!80!black, anchor=north] (cl) at ($(au.south)+(0,-0.12)$) {$\rightarrow$ clean splits 39,056 / 8,200 / 8,159};
+
+\begin{scope}[yshift=2.5mm]
+% ===== stage 2 lanes
+\node[lane=cBlue, minimum width=4.05cm, minimum height=5.12cm, anchor=north west] (L1) at (0.65,-3.45) {};
+\node[lane=cTeal, minimum width=3.95cm, minimum height=5.12cm, anchor=north west] (L2) at (4.82,-3.45) {};
+\node[font=\sffamily\bfseries\footnotesize, text=cBlue, anchor=north] at ($(L1.north)+(0,-0.08)$) {Fake vs.\ real};
+\node[font=\sffamily\bfseries\footnotesize, text=cTeal, anchor=north] at ($(L2.north)+(0,-0.08)$) {Kinds of ``fake''};
+
+\card{b1}{0.8}{-3.95}{3.75cm}{cBlue}{BanglaBERT}{original $\cdot$ clean $\cdot$ clean-typed}
+\card{b2}{0.8}{-5.12}{3.75cm}{cBlue}{Shortcut tests}{TF-IDF probes $\cdot$ swap test}
+\card{b3}{0.8}{-6.29}{3.75cm}{cBlue}{Edge removal}{full $\cdot$ edges cut $\cdot$ body only}
+\card{b4}{0.8}{-7.46}{3.75cm}{cBlue}{Zero-shot LLM}{Qwen2.5-7B, no training}
+
+\card{t1}{4.97}{-3.95}{3.65cm}{cTeal}{300 fake articles}{hand-labelled, 8 categories}
+\card{t2}{4.97}{-5.12}{3.65cm}{cTeal}{Label checks}{91.7\% agreement $\cdot$ 39/40}
+\card{t3}{4.97}{-6.29}{3.65cm}{cTeal}{Borrowed data}{BanFakeNews-2020 $\cdot$ BanglaBait}
+\card{t4}{4.97}{-7.46}{3.65cm}{cTeal}{Type classifier}{3 / 7 types, 5-fold CV}
+
+\foreach \a/\b in {b1/b2h,b2/b3h,b3/b4h} \draw[flow=cBlue] (\a.south) -- (\b.north);
+\foreach \a/\b in {t1/t2h,t2/t3h,t3/t4h} \draw[flow=cTeal] (\a.south) -- (\b.north);
+
+\end{scope}
+% split arrows from stage 1
+\coordinate (j) at ($(cl.south)+(0,-0.12)$);
+\draw[line width=0.9pt, cNavy] (ds.south) |- (j);
+\draw[line width=0.9pt, cAmber] (cl.south) -- (j);
+\draw[flow=cBlue] (j) -| (L1.north);
+\draw[flow=cTeal] (j) -| (L2.north);
+
+\begin{scope}[yshift=2.5mm]
+% ===== stage 3 badges
+\node[badge=cBlue] (f1) at (2.0,-9.75) {32\% $\rightarrow$ 8\%};
+\node[badge=cNavy] (f2) at (4.7,-9.75) {$-$0.6 F1};
+\node[badge=cRose] (f3) at (7.4,-9.75) {52\%};
+\node[bnote, anchor=north] at ($(f1.south)+(0,-0.05)$) {swap-test flips after\\cutting the first and\\last 60 characters};
+\node[bnote, anchor=north] at ($(f2.south)+(0,-0.05)$) {macro-F1 cost of that\\cut (89.4 $\rightarrow$ 88.9)};
+\node[bnote, anchor=north] at ($(f3.south)+(0,-0.05)$) {of ``fake'' articles are\\not fake (genuine news,\\non-news, fact-checks)};
+\coordinate (k) at ($(L1.south)+(0,-0.38)$);
+\draw[line width=0.9pt, cBlue] (L1.south) -- (k);
+\draw[flow=cBlue] (k) -| (f1.north);
+\draw[flow=cBlue] (k) -| (f2.north);
+\draw[flow=cTeal] (L2.south) |- ($(k-|f3.north)$) -- (f3.north);
+\end{scope}
+\end{tikzpicture}
