@@ -28,13 +28,13 @@ VARIANTS     = os.environ.get('BFN_VARIANTS', 'full,cut,body').split(',')
 SEEDS        = [int(x) for x in os.environ.get('BFN_SEEDS', '44,45,46').split(',')]   # Mac does what is left: seeds 44 (body only, the others are done), 45, 46
 MODEL_NAME   = 'csebuetnlp/banglabert'
 MAX_LEN      = 256
-MAX_EPOCHS   = 20
-PATIENCE     = 3                # stop after 3 epochs without a better validation score
+MAX_EPOCHS   = int(os.environ.get('BFN_MAX_EPOCHS', '20'))
+PATIENCE     = int(os.environ.get('BFN_PATIENCE', '3'))                # stop after 3 epochs without a better validation score
 LR           = 2e-5
 BATCH        = 16
 WARMUP_FRAC  = 0.1
 K            = 60               # edge length in characters
-OUT          = 'bfn2_22_kaggle_check' if FAST_DEV_RUN else 'bfn2_22_kaggle_out'
+OUT          = os.environ.get('BFN_OUT', 'bfn2_22_kaggle_check' if FAST_DEV_RUN else 'bfn2_22_kaggle_out')
 os.makedirs(OUT, exist_ok=True)
 
 def find(name):
