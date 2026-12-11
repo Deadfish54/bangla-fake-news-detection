@@ -47,7 +47,7 @@ Chattogram, Bangladesh \\
 \maketitle
 
 \begin{abstract}
-BanFakeNews-2.0 is a large Bangla dataset for fake news detection, and models trained on it report macro-F1 scores close to 90. The dataset only says whether an article is fake or real. We look inside its fake class. First, we audit the data and find 1,795 texts that appear with both labels and about 700 test and validation articles that also appear in training. Second, we label a stratified random sample of 300 fake articles into eight types. About 52\% of the fake class is not fake news at all (mostly real news), 37\% is satire, and only about 11\% is deceptive fake news. Third, we show that fine-tuned models depend on the website text at the start and end of each article: changing only these 120 characters makes BanglaBERT call about 40\% of real articles fake. A zero-shot LLM does not use this shortcut, but it is much less accurate. Fourth, with a careful fine-tuning setup BanglaBERT reaches 88.9 macro-F1 on the original split (81 reported before), and 89.5 when trained on our cleaned data. Finally, we train a type classifier that separates satire, mislabeled real news and deceptive fakes with 87\% accuracy. We release the cleaned splits, the type labels and our code.
+BanFakeNews-2.0 is a large Bangla dataset for fake news detection, and models trained on it report macro-F1 scores close to 90. The dataset only says whether an article is fake or real. We look inside its fake class. First, we audit the data and find 1,795 texts that appear with both labels and about 700 test and validation articles that also appear in training. Second, we label a stratified random sample of 300 fake articles into eight types. About 52\% of the fake class is not fake news at all (mostly real news), 37\% is satire, and only about 11\% is deceptive fake news. Third, we show that fine-tuned models depend on the website text at the start and end of each article: changing only these 120 characters makes BanglaBERT call about 40\% of real articles fake. Removing these 120 characters before training cuts this effect about four times (from 32\% to 8\% over five seeds) while macro-F1 falls by only about half a point. A zero-shot LLM does not use this shortcut, but it is much less accurate. Fourth, with a careful fine-tuning setup BanglaBERT reaches 88.9 macro-F1 on the original split (81 reported before), and 89.5 when trained on our cleaned data. Finally, we train a type classifier that separates satire, mislabeled real news and deceptive fakes with 87\% accuracy. We release the cleaned splits, the type labels and our code.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -64,7 +64,7 @@ In this paper we open the ``fake'' box of BanFakeNews-2.0 and check what is insi
 \begin{itemize}
 \item \textbf{A data audit.} We find texts with contradictory labels, articles shared between training and test splits, and an external test set built from the same sources as the training fakes. We release cleaned splits.
 \item \textbf{Fine-grained labels for the fake class.} We label 300 fake articles into eight types and check the labels in two ways. About half of the fake class is not fake news, and only about one in nine articles is deceptive fake news.
-\item \textbf{Evidence of shortcut learning.} Simple probes and a swap test show that models rely heavily on the website text at the edges of each article. A zero-shot LLM does not, but it is less accurate.
+\item \textbf{Evidence of shortcut learning.} Simple probes and a swap test show that models rely heavily on the website text at the edges of each article. Cutting the edges before training reduces this reliance about four times at almost no cost in accuracy. A zero-shot LLM does not use the shortcut, but it is less accurate.
 \item \textbf{A stronger baseline and a type classifier.} Fine-tuned BanglaBERT reaches 88.9 macro-F1 on the original split and 89.5 on cleaned data. A BanglaBERT type classifier separates satire, mislabeled real news and deceptive fakes with 87\% accuracy.
 \end{itemize}
 
@@ -190,6 +190,9 @@ We train on three versions (Fig.~\ref{fig:pipeline}): \emph{original} (the relea
 
 \textbf{Type classifier.} BanglaBERT with a 3-way or 7-way head, evaluated with 5-fold cross-validation on our labelled articles. In a second setting we add borrowed training data: 881 satire and 64 clickbait articles from the labelled fake set of BanFakeNews~\cite{hossain2020banfakenews}, and 1,500 clickbait and 1,500 non-clickbait articles from BanglaBait~\cite{mahtab2023banglabait}. Borrowed articles that match one of our labelled articles are removed (36), and borrowed data is used only for training.
 
+\subsection{Edge removal and longer training}
+To test whether a model can do without the edges, we train BanglaBERT on the clean data with three inputs: \emph{full text} (headline and content), \emph{edges cut} (headline and content without its first and last 60 characters) and \emph{body only} (content without those characters and without the headline). Here each model may train for up to 20 epochs; we stop when validation macro-F1 has not improved for 3 epochs and keep the best epoch. We use five seeds (42--46). Seeds 42--44 were run on an RTX 2060 and the rest on a Kaggle T4 GPU, with the same code. For these models the swap test replaces the first and last 60 characters of the text the model actually reads.
+
 \subsection{Swap test}
 For real test articles that the model classifies correctly, we replace the first and last 60 characters with those of a random fake test article and count how many become ``fake''. As a control, we swap in the edges of another real article. The gap between the two numbers measures how much the model relies on the edges. We run the same test in the other direction for fake articles.
 
@@ -280,6 +283,33 @@ Qwen2.5-7B (zero-shot) & \multicolumn{2}{c}{11.0} & 11.3\\
 \end{tabular}
 \end{table}
 
+\subsection{Removing the edges}
+Table~\ref{tab:edgecut} and Fig.~\ref{fig:edgecut} show the effect of cutting the edges before training. With full text, fake edges turn 32\% of correctly classified real articles into ``fake''. With the edges cut, this falls to 8\%, and to 10\% for the body alone, while the controls stay near 1\%. Accuracy on the original test split drops by only 0.6 points (89.4 to 88.9); dropping the headline as well costs another 0.9 points. The remaining 8\% is still well above the control, so cutting the edges reduces the shortcut but does not remove it. The size of the remaining effect also differed between machines (about 6\% on the RTX 2060 and 12\% on Kaggle for edges cut), while the full-text value was similar on both (34\% and 30\%).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig6_edge_cut.png}
+\caption{Training without the first and last 60 characters (clean data, five seeds). (a) Swap test: real articles called ``fake'' after the edges the model reads are replaced with those of a fake article; bars are means, markers single seeds, grey band the controls. (b) Macro-F1 on the original test split.}
+\label{fig:edgecut}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Edge removal, five seeds (mean $\pm$ std). Swap: real articles turned ``fake'' by fake edges (\%).}
+\label{tab:edgecut}
+\begin{tabular}{lcccc}
+\toprule
+Input & Orig.\ test & Clean test & Swap & Control\\
+\midrule
+Full text & 89.44 $\pm$ 0.20 & 93.12 & 32.2 $\pm$ 2.8 & 1.1\\
+Edges cut & 88.88 $\pm$ 0.24 & 92.25 & 8.3 $\pm$ 3.3 & 0.8\\
+Body only & 87.97 $\pm$ 0.42 & 91.50 & 10.3 $\pm$ 4.0 & 1.0\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Number of epochs.} Allowed up to 20 epochs, no model trained longer than 10, and the best epoch was always between 3 and 7 (mean 4.4 for full text, 3.8 and 3.4 for the cut inputs). With early stopping, full-text BanglaBERT on clean data reaches 89.44 on the original split, almost the same as with 3 epochs (89.5). Longer training does not change our results.
+
 \subsection{External test set}
 On the authors' external set, our BanglaBERT scores 96--98 macro-F1 for every training version, far above the 67 reported for BLOOM~\cite{shibu2025scarcity}. Because a keyword rule already reaches 87.3 and the fake items come from the same fact-checking sources as the training fakes, we read this as further evidence of source shortcuts, not as better fake news detection.
 
@@ -324,14 +354,14 @@ Our results change how BanFakeNews-2.0 scores should be read. A model that reach
 
 This also explains two results in the original paper~\cite{shibu2025scarcity}: low fake-class recall for all models, and a large drop on the external set. Many ``fake'' articles look exactly like real news because they \emph{are} real news. The source list in~\cite{shibu2025scarcity} shows how this happened: whole websites were labelled fake, including satire sites, fact-checking pages and mainstream newspapers, instead of single articles.
 
-Cleaning helps a little and should be the default. It does not fix the shortcut, because satire and fact-check sites still have their own typical openings and endings. Fine-grained types make the dataset more useful: satire detection, clickbait detection and misinformation detection are different tasks and should be measured separately.
+Cleaning helps a little and should be the default. It does not fix the shortcut, because satire and fact-check sites still have their own typical openings and endings. Cutting these edges before training is a cheap fix that removes most of the effect at almost no cost, and we recommend it for anyone who trains on this dataset. Fine-grained types make the dataset more useful: satire detection, clickbait detection and misinformation detection are different tasks and should be measured separately.
 
 \subsection{Limitations}
-The type labels come from an AI annotator with a stability check and a source-verified spot check, not from several independent human annotators. The sample has 300 articles, so the main shares have a margin of about $\pm$6 points. The deceptive-fake type is small, so its scores are the least stable. Labels for all 10,499 articles are model predictions. The zero-shot LLM was tested on one model and one prompt. A second independent human annotation of a larger subset is left for future work.
+The type labels come from an AI annotator with a stability check and a source-verified spot check, not from several independent human annotators. The sample has 300 articles, so the main shares have a margin of about $\pm$6 points. The deceptive-fake type is small, so its scores are the least stable. Labels for all 10,499 articles are model predictions. The zero-shot LLM was tested on one model and one prompt. The edge-cut models were trained on two GPUs, and the remaining shortcut differed between them, so its exact size is uncertain. A second independent human annotation of a larger subset is left for future work.
 
 % ---------------------------------------------------------------------
 \section{Conclusion}
-We audited BanFakeNews-2.0 and labelled its fake class at a fine-grained level. About half of the fake class is not fake news, more than a third is satire, and only about 11\% is deceptive. Fine-tuned models depend strongly on website text at the edges of articles, while a zero-shot LLM avoids this shortcut but is less accurate. A carefully fine-tuned BanglaBERT reaches 88.9 macro-F1 on the original split and 89.5 on cleaned data, and a type classifier separates satire, mislabeled real news and deceptive fakes with 87\% accuracy. We hope the cleaned splits and type labels help future Bangla work measure real misinformation detection rather than source recognition. Future work includes more human-checked labels for rare types and evidence-based verification with retrieval.
+We audited BanFakeNews-2.0 and labelled its fake class at a fine-grained level. About half of the fake class is not fake news, more than a third is satire, and only about 11\% is deceptive. Fine-tuned models depend strongly on website text at the edges of articles; cutting these 120 characters before training reduces this about four times for about half a point of macro-F1, while a zero-shot LLM avoids the shortcut but is less accurate. A carefully fine-tuned BanglaBERT reaches 88.9 macro-F1 on the original split and 89.5 on cleaned data, and a type classifier separates satire, mislabeled real news and deceptive fakes with 87\% accuracy. We hope the cleaned splits and type labels help future Bangla work measure real misinformation detection rather than source recognition. Future work includes more human-checked labels for rare types and evidence-based verification with retrieval.
 
 \section*{Data and Code Availability}
 Cleaned splits, type labels and notebooks: \url{https://github.com/Deadfish54/bangla-fake-news-detection}.
