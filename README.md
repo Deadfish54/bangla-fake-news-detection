@@ -26,7 +26,7 @@ We opened its "fake" class to check what is inside, and whether models learn to 
 | Swap test | Fake-article edges flip 38–46% of real articles to "fake"; control edges 1–2% |
 | Edge removal (5 seeds, up to 20 epochs) | Swap flips 32% → 8%, macro-F1 89.4 → 88.9 |
 | Training length | Validation peaks at epoch 5; longer training does not help |
-| Type classifier (5-fold CV) | 3 types: 87.0% accuracy, macro-F1 0.78; 7 categories: 75.3% (78.3% with borrowed data) |
+| Type classifier (5-fold CV) | 3 types: macro-F1 0.76, 86.3% accuracy (deceptive fakes hardest, F1 0.48); 7 categories: 75.3% accuracy (78.3% with borrowed data) |
 | Zero-shot LLM (Qwen2.5-7B) | 64.7 macro-F1; does not use the shortcut (11.0% vs. 11.3% swap flips) |
 
 ## Where everything is
