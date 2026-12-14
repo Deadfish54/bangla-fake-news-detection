@@ -18,6 +18,8 @@ Supervisor: Antu Chowdhury
 
 **Paper:** [`paper_audit/main.pdf`](paper_audit/main.pdf) (LaTeX source in [`paper_audit/`](paper_audit/))
 
+**Presentation:** [`presentation/BFN2_Audit_Presentation.pptx`](presentation/BFN2_Audit_Presentation.pptx) (PDF: [`presentation/BFN2_Audit_Presentation.pdf`](presentation/BFN2_Audit_Presentation.pdf))
+
 ## Research questions
 
 1. **RQ1** What does the "fake" class really contain?
