@@ -6,6 +6,16 @@ East Delta University, Department of Computer Science & Engineering
 BanFakeNews-2.0 is the largest Bangla fake news dataset, and models trained on it report up to 89 macro-F1.
 We opened its "fake" class to check what is inside, and whether models learn to detect fake news or only shortcuts.
 
+## Team
+
+| Member | GitHub |
+|---|---|
+| Mahbubul Alam | [@Deadfish54](https://github.com/Deadfish54) |
+| Joy Das | [@jrjoy10](https://github.com/jrjoy10) |
+| Arpita Majumder | [@arpita1-1](https://github.com/arpita1-1) |
+
+Supervisor: Antu Chowdhury
+
 **Paper:** [`paper_audit/main.pdf`](paper_audit/main.pdf) (LaTeX source in [`paper_audit/`](paper_audit/))
 
 ## Research questions
