@@ -344,34 +344,38 @@ On the authors' external set, our BanglaBERT scores 96--98 macro-F1 for every tr
 Qwen2.5-7B reaches 64.7 macro-F1 on a balanced sample of 1,000 clean test articles (68.9 with the best threshold chosen on that sample, an optimistic upper bound). In the swap test, fake edges change its answer no more than the control does (11.0\% vs.\ 11.3\%). The LLM does not use the website shortcut, but it is far less accurate than the fine-tuned model. Qwen also gives independent support to our labels: it calls only 11.9\% of the articles we labelled genuine ``fake'', compared with 61.4\% of satire, 66.7\% of misleading and 66.7\% of clickbait articles.
 
 \subsection{Type classification}
-Table~\ref{tab:typecls} and Fig.~\ref{fig:typecls}a show the 3-type classifier. Trained only on our BanFakeNews-2.0 labels, it reaches 87.0\% accuracy and 0.78 macro-F1. Satire (F1 0.94) and mislabeled non-fake articles (0.87) are recognised well; deceptive fakes, with only 31 examples, are harder (0.55). Borrowed data raises deceptive-fake F1 to 0.57 but lowers the mislabeled class, so overall macro-F1 stays about the same.
-
-\begin{figure*}[t]
-\centering
-\includegraphics[width=\textwidth]{figures/fig4_type_classifier_f1.png}
-\caption{Type classifier, F1 per class in 5-fold cross-validation on our labels. Grey: trained on our BanFakeNews-2.0 labels only; blue: with borrowed training data. (a) Three types. (b) Seven categories; the three rarest are never predicted correctly.}
-\label{fig:typecls}
-\end{figure*}
+Table~\ref{tab:typecls} (top) shows the 3-type classifier. Trained only on our BanFakeNews-2.0 labels, it reaches 87.0\% accuracy and 0.78 macro-F1. Satire (F1 0.94) and mislabeled non-fake articles (0.87) are recognised well; deceptive fakes, with only 31 examples, are harder (0.55). Borrowed data raises deceptive-fake F1 to 0.57 but lowers the mislabeled class, so overall macro-F1 stays about the same.
 
 \begin{table}[t]
 \centering
-\caption{3-type classifier, 5-fold cross-validation on our labels (F1).}
+\caption{Type classifier, F1 per class in 5-fold cross-validation on our 299 labelled fake articles. ``Labels only'': trained on our BanFakeNews-2.0 labels; ``+ borrowed'': with borrowed training data.}
 \label{tab:typecls}
-\begin{tabular}{lcc}
+\begin{tabular}{lrcc}
 \toprule
-Type & BFN-2.0 labels only & + borrowed data\\
+Class & $n$ & Labels only & + borrowed\\
 \midrule
-Satire & 0.94 & 0.95\\
-Mislabeled non-fake & 0.87 & 0.79\\
-Deceptive fake & 0.55 & 0.57\\
+\multicolumn{4}{l}{\emph{Three types}}\\
+Satire & 127 & 0.94 & 0.95\\
+Mislabeled non-fake & 141 & 0.87 & 0.79\\
+Deceptive fake & 31 & 0.55 & 0.57\\
+Macro-F1 & & 0.78 & 0.77\\
+Accuracy & & 87.0\% & 82.6\%\\
 \midrule
-Macro-F1 & 0.78 & 0.77\\
-Accuracy & 87.0\% & 82.6\%\\
+\multicolumn{4}{l}{\emph{Seven categories}}\\
+Satire & 127 & 0.89 & 0.95\\
+Genuine news & 118 & 0.76 & 0.79\\
+Misleading & 21 & 0.51 & 0.66\\
+Clickbait & 6 & 0.00 & 0.15\\
+Not news & 12 & 0.00 & 0.00\\
+Fact-check & 11 & 0.00 & 0.00\\
+Fabricated & 4 & 0.00 & 0.00\\
+Macro-F1 & & 0.31 & 0.36\\
+Accuracy & & 75.3\% & 78.3\%\\
 \bottomrule
 \end{tabular}
 \end{table}
 
-With seven types (Fig.~\ref{fig:typecls}b), borrowed data raises accuracy from 75.3\% to 78.3\% and improves satire (0.89 $\rightarrow$ 0.95), genuine (0.76 $\rightarrow$ 0.79), misleading (0.51 $\rightarrow$ 0.66) and clickbait (0.00 $\rightarrow$ 0.15). Fabricated, fact-check and not-news articles are not learned (F1 0) because they have only 4--12 examples and no public Bangla data to borrow. On data never used in training, the 7-type model finds clickbait in the BanglaBait test set (3,009 articles; clickbait F1 0.64, accuracy 73.5\%) and reaches 88.2\% accuracy on held-out BanFakeNews fakes (satire F1 0.94).
+With seven types (Table~\ref{tab:typecls}, bottom), borrowed data raises accuracy from 75.3\% to 78.3\% and improves satire (0.89 $\rightarrow$ 0.95), genuine (0.76 $\rightarrow$ 0.79), misleading (0.51 $\rightarrow$ 0.66) and clickbait (0.00 $\rightarrow$ 0.15). Fabricated, fact-check and not-news articles are not learned (F1 0) because they have only 4--12 examples and no public Bangla data to borrow. On data never used in training, the 7-type model finds clickbait in the BanglaBait test set (3,009 articles; clickbait F1 0.64, accuracy 73.5\%) and reaches 88.2\% accuracy on held-out BanFakeNews fakes (satire F1 0.94).
 
 Applied to all 10,499 unique fake articles, the 7-type model predicts 39.0\% satire, 38.7\% genuine, 16.8\% misleading and 5.6\% clickbait. These are model predictions, not checked labels, but they agree with the sample estimate that satire and genuine news make up most of the fake class.
 
