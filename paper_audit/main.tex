@@ -395,7 +395,7 @@ The type labels come from an AI annotator with a stability check and a source-ve
 We audited BanFakeNews-2.0 and labelled its fake class at a fine-grained level. About half of the fake class is not fake news, more than a third is satire, and only about 11\% is deceptive. Fine-tuned models depend strongly on website text at the edges of articles; cutting these 120 characters before training reduces this about four times for about half a point of macro-F1, while a zero-shot LLM avoids the shortcut but is less accurate. A carefully fine-tuned BanglaBERT reaches 88.9 macro-F1 on the original split and 89.5 on cleaned data, and a type classifier separates satire, mislabeled real news and deceptive fakes with 87\% accuracy. We hope the cleaned splits and type labels help future Bangla work measure real misinformation detection rather than source recognition. Future work includes more human-checked labels for rare types and evidence-based verification with retrieval.
 
 \section*{Data and Code Availability}
-Cleaned splits, type labels and notebooks: \url{https://github.com/Deadfish54/bangla-fake-news-detection}.
+Code that rebuilds the cleaned splits, our type labels, notebooks and results: \url{https://github.com/Deadfish54/bangla-fake-news-detection}.
 
 \section*{Use of AI Tools}
 An AI assistant (Claude, Anthropic) was used as the annotator for the 300-article type labels, under the checks described in Section~\ref{sec:procedure}, and to help write code. All results were produced by the code in our repository, and the authors checked and take responsibility for all labels, analyses and text.
